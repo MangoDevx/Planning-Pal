@@ -16,7 +16,7 @@ jobs:
           cache: 'npm'
 
       - run: npm ci
-      - run: npm run build:export   # creates ./out
+      - run: npm run build
 
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.9.0
