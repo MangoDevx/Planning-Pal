@@ -37,7 +37,7 @@ export default function LandingPage() {
           {/* Left content */}
           <div className="relative z-10 flex-1 pb-24 sm:pb-28">
             <p className="mb-3 inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-100">
-              Calendar • Interactive • Cooperative
+              Essential • Interactive • Cooperative
             </p>
             <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl md:text-5xl">
               Plan the perfect story.
@@ -49,13 +49,13 @@ export default function LandingPage() {
             </p>
             <div id="cta" className="mt-5 flex flex-wrap gap-2.5">
               <a
-                href="#features"
+                href=""
                 className="rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow hover:opacity-95"
               >
                 Try the demo
               </a>
               <a
-                href="#tech"
+                href="#features"
                 className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Explore Features
@@ -65,7 +65,7 @@ export default function LandingPage() {
 
           {/* Illustration panel */}
           <div className="z-10 flex-1">
-            <Carousel autoPlayMs={45000000}>
+            <Carousel autoPlayMs={4000}>
               <CalendarSlide />
               <GraphSlide />
             </Carousel>
@@ -126,7 +126,7 @@ export default function LandingPage() {
 
         {/* Footer */}
         <footer className="mt-5 text-center text-xs text-indigo-100">
-          <p>© {new Date().getFullYear()} PalPlanning. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} PlanningPal. All rights reserved.</p>
         </footer>
       </div>
     </div>
