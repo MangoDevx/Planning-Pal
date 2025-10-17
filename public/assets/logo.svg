@@ -1,0 +1,37 @@
+<!-- PalPlanning – minimalist calendar + linked-nodes icon -->
+<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PalPlanning logo">
+  <defs>
+    <!-- Indigo → deep purple gradient to match your theme -->
+    <linearGradient id="pp-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4B0082"/>
+      <stop offset="100%" stop-color="#2E003E"/>
+    </linearGradient>
+    <!-- Soft inner shadow highlight -->
+    <linearGradient id="pp-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="white" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Calendar outer shape -->
+  <rect x="28" y="36" width="200" height="192" rx="28" fill="url(#pp-grad)"/>
+  <!-- Tabs -->
+  <rect x="70" y="24" width="28" height="28" rx="8" fill="url(#pp-grad)"/>
+  <rect x="158" y="24" width="28" height="28" rx="8" fill="url(#pp-grad)"/>
+  <!-- Inner canvas -->
+  <rect x="56" y="76" width="144" height="124" rx="12" fill="#0b0b0f" fill-opacity="0.0"/>
+  <rect x="28" y="36" width="200" height="60" rx="28" fill="url(#pp-gloss)"/>
+
+  <!-- Linked nodes (planner flow) -->
+  <g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.95">
+    <!-- path connecting three nodes -->
+    <path d="M82 156 C110 138 142 138 170 156" />
+    <path d="M82 156 C110 118 170 118 170 118" stroke-dasharray="1 0"/> <!-- solid -->
+  </g>
+  <!-- Nodes -->
+  <g fill="#ffffff">
+    <circle cx="82" cy="156" r="14"/>
+    <circle cx="170" cy="118" r="14"/>
+    <circle cx="170" cy="156" r="14"/>
+  </g>
+</svg>
