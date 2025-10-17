@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🗓️ Planning Pal
 
-## Getting Started
+**Planning Pal** is a clean, modern, open-source calendar and task-flow app.  
+It helps you visualize time not as lists, but as connected paths of events — so you can plan your story, not just your schedule.
 
-First, run the development server:
+---
+
+## 🚀 Features
+
+| Category | Description |
+|-----------|--------------|
+| **Calendar View** | Minimal weekly calendar with smooth animations and highlight effects. |
+| **Task Flow Visualization** | Connect tasks with straight (recommended) or dotted (optional) lines. |
+| **Collaboration Ready** | Built to evolve into real-time planning and commenting. |
+| **Responsive Design** | Works beautifully across desktop and mobile. |
+| **Open Source** | Lightweight Next.js + Tailwind CSS stack, easily customizable. |
+
+---
+
+## 🧩 Tech Stack
+
+| Layer | Technology |
+|-------|-------------|
+| Framework | [Next.js 14](https://nextjs.org) |
+| Styling | [Tailwind CSS](https://tailwindcss.com) |
+| Icons | [Lucide React](https://lucide.dev) |
+| Deployment | GitHub Actions + Raspberry Pi 4 |
+
+---
+
+## 🛠️ Development Setup
 
 ```bash
+git clone https://github.com/<your-username>/planning-pal.git
+cd planning-pal
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Visit `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 🧠 Project Structure
 
-## Learn More
+```
+components/
+  ├── Navbar.tsx          # Compact expanding navbar
+  ├── FeatureCard.tsx     # Hover-animated feature tiles
+  ├── CalendarSlide.tsx   # Calendar carousel slide
+  ├── TaskFlowSlide.tsx   # Visual flow with connected tasks
+  ├── Carousel.tsx        # Auto-playing carousel logic
+app/
+  ├── page.tsx            # Landing page composition
+public/
+  └── assets/logo.svg
+```
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 🧑‍💻 Scripts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command | Description |
+|----------|-------------|
+| `npm run dev` | Start development server |
+| `npm run build` | Build for production |
+| `npm run start` | Run production server |
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 📜 License
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Creative Commons Attribution-NonCommercial 4.0 International Public License © 2025 Planning Pal  
+Free for personal use only.
+
+---
+
+## 🌐 Links
+
+| Resource | URL |
+|-----------|-----|
+| Next.js Docs | [https://nextjs.org/docs](https://nextjs.org/docs) |
+| Tailwind Docs | [https://tailwindcss.com/docs](https://tailwindcss.com/docs) |
+| Lucide Icons | [https://lucide.dev](https://lucide.dev) |
+| GitHub Actions | [https://docs.github.com/en/actions](https://docs.github.com/en/actions) |
+
+---
+
+> _“Plan not only what happens — plan how it unfolds.”_
