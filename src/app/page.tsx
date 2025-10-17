@@ -7,12 +7,11 @@ import GraphSlide from "./components/GraphSlide";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-800 via-[#4B0082] to-[#2E003E]">
+    <main>
       {/* Page container */}
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Nav */}
         <Navbar />
-
         {/* Hero */}
         <section className="relative isolate overflow-hidden mt-8 flex flex-col md:flex-row md:items-center gap-8 rounded-3xl bg-white p-6 pb-24 shadow-2xl md:p-12">
           {/* Decorative wave (behind, hidden on xs) */}
@@ -129,6 +128,6 @@ export default function LandingPage() {
           <p>© {new Date().getFullYear()} PlanningPal. All rights reserved.</p>
         </footer>
       </div>
-    </div>
+    </main>
   );
 }
