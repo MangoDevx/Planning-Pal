@@ -11,6 +11,7 @@ export default function LandingPage() {
       <div className="site-container">
         <Navbar />
 
+        {/* Hero */}
         <section className="relative isolate overflow-hidden mt-8 flex flex-col md:flex-row md:items-center gap-8 rounded-3xl bg-white p-6 pb-24 shadow-2xl md:p-12">
           <svg
             className="pointer-events-none absolute -bottom-4 left-0 right-0 mx-auto hidden h-40 w-full -z-10 sm:block"
@@ -30,7 +31,7 @@ export default function LandingPage() {
             </defs>
           </svg>
 
-          <div className="relative z-10 flex-1 pb-24 sm:pb-28">
+          <div className="flex-1 sm:pb-28">
             <p className="mb-3 inline-block rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-header ring-1 ring-accent/30">
               Essential • Interactive • Cooperative
             </p>
