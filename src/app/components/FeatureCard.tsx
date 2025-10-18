@@ -1,3 +1,4 @@
+"use client";
 interface FeatureCardProps {
   title: string;
   desc: string;

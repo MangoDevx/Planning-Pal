@@ -102,7 +102,7 @@ export default function GraphSlide() {
   );
 
   return (
-    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-indigo-50 to-white shadow h-[260px] sm:h-[300px] md:h-[340px] lg:h-[360px]">
+    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-icon/10 to-white shadow h-[260px] sm:h-[300px] md:h-[340px] lg:h-[360px]">
       <div
         ref={frameRef}
         className="absolute inset-3 md:inset-4 flex rounded-2xl border border-indigo-100/60 bg-white shadow-[inset_0_1px_0_rgba(99,102,241,0.06)]"

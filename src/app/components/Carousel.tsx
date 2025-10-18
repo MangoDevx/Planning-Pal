@@ -26,7 +26,7 @@ export default function Carousel({ autoPlayMs = 4000, children }: Props) {
 
   return (
     <div
-      className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-indigo-50 to-white shadow"
+      className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b shadow"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -46,14 +46,14 @@ export default function Carousel({ autoPlayMs = 4000, children }: Props) {
           <button
             aria-label="Previous"
             onClick={prev}
-            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-indigo-200/70 p-2 shadow hover:bg-white"
+            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-surface/70 p-2 shadow hover:bg-white"
           >
             ‹
           </button>
           <button
             aria-label="Next"
             onClick={next}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-indigo-200/70 p-2 shadow hover:bg-white"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-surface/70 p-2 shadow hover:bg-white"
           >
             ›
           </button>
@@ -63,9 +63,8 @@ export default function Carousel({ autoPlayMs = 4000, children }: Props) {
                 key={i}
                 aria-label={`Go to slide ${i + 1}`}
                 onClick={() => goTo(i)}
-                className={`h-2.5 w-2.5 rounded-full ring-1 ring-slate-300 transition ${
-                  i === index ? "bg-indigo-500" : "bg-white/90 hover:bg-white"
-                }`}
+                className={`h-2.5 w-2.5 rounded-full ring-1 ring-slate-300 transition ${i === index ? "bg-surface" : "bg-white/90 hover:bg-white"
+                  }`}
               />
             ))}
           </div>

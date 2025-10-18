@@ -15,26 +15,26 @@ export default function CalendarSlide() {
   const todayIndex = 7 + weekday;
 
   return (
-    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-indigo-50 to-white shadow h-[260px] sm:h-[300px] md:h-[340px] lg:h-[360px]">
-      <div className="absolute inset-4 flex flex-col rounded-2xl border border-indigo-100/60 bg-white p-3 pb-4 shadow-[inset_0_1px_0_rgba(99,102,241,0.06)]">
+    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-icon/10 to-white shadow h-[260px] sm:h-[300px] md:h-[340px] lg:h-[360px]">
+      <div className="absolute inset-4 flex flex-col rounded-2xl border border-slate-100/60 bg-white p-3 pb-4 shadow-[inset_0_1px_0_rgba(99,102,241,0.06)]">
         {/* Header */}
         <div className="mb-3 flex shrink-0 items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-slate-800">
               Week of {weekLabel}
             </span>
-            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 ring-1 ring-indigo-100">
+            <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-surface ring-1 ring-indigo-100">
               Current week
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <button className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-violet-500 hover:bg-slate-100">
+            <button className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-surface hover:bg-slate-100">
               <ArrowBigLeft className="h-4 w-4" />
             </button>
             <button className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
               <Calendar className="h-4 w-4" />
             </button>
-            <button className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-violet-500 hover:bg-slate-100">
+            <button className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-surface hover:bg-slate-100">
               <ArrowBigRight className="h-4 w-4" />
             </button>
           </div>
@@ -58,7 +58,7 @@ export default function CalendarSlide() {
                 key={i}
                 className={[
                   "relative overflow-hidden rounded-lg border border-slate-100 bg-slate-50/30",
-                  isToday && "ring-2 ring-violet-300 bg-violet-50/50",
+                  isToday && "ring-2 ring-surface bg-accent/50",
                 ]
                   .filter(Boolean)
                   .join(" ")}

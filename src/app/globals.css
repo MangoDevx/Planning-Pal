@@ -1,11 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: oklch(0.3927 0.0609 204.59); /* base */
-  --color-surface: oklch(0.5142 0.068 185.97); /* mid */
-  --color-night: oklch(0.1711 0.0514 144.29); /* night */
-  --color-accent: oklch(0.7878 0.0555 155.74); /* accent */
-  --color-foreground: oklch(0.2148 0.0505 155.87); /* text on light */
+  --color-background: oklch(0.35 0.055 185);   /* a bit darker for contrast */
+  --color-surface:    oklch(0.58 0.045 175);   /* lighter cards vs bg */
+  --color-accent:     oklch(0.82 0.12 150);    /* strong but readable */
+  --color-foreground: oklch(0.20 0.04 160);    /* body text on light */
+  --color-header:     oklch(0.07 0.02 160);    /* headings on light */
+  --color-subheader:  oklch(0.98 0.02 160);    /* headings on dark */
+  --color-icon:       oklch(0.72 0.18 150);    /* reduce chroma to match accent */
 }
 
 @layer base {
