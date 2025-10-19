@@ -1,41 +1,63 @@
-// app/components/Navbar.tsx
 "use client";
-import Image from "next/image";
+
 import Link from "next/link";
-import { useAuthUser } from "../hooks/useAuthUser";
-import { beginLogin, logout } from "@/lib/api";
+import Image from "next/image";
+import { Settings, LayoutDashboard, LogOut } from "lucide-react";
+import { useAuthUser } from "@/app/hooks/useAuthUser";
+import { logout } from "@/lib/api";
 
 export default function Navbar() {
-  const user = useAuthUser();
+  const user = useAuthUser(); // undefined=loading, null=signed out, {…}=in
 
   return (
-    <header className="pt-3 px-3 sm:px-4">
-      <nav className="flex items-center justify-between rounded-2xl bg-white px-4 py-3 shadow-lg">
+    <header className="pt-4">
+      <nav className="site-container flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow">
         <Link href="/" className="flex items-center gap-2">
           <Image src="/assets/logo.svg" alt="Planning Pal" width={28} height={28} />
-          <span className="text-lg font-semibold text-header">Planning&nbsp;Pal</span>
+          <span className="text-lg font-semibold text-header">Planning Pal</span>
         </Link>
 
-        {user ? (
-          <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          {user && (
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-header hover:opacity-90"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              Dashboard
+            </Link>
+          )}
+
+          {user && (
             <Link
               href="/account/details"
-              className="rounded-full border border-foreground/20 bg-white px-3 py-1.5 text-sm font-semibold text-foreground hover:bg-accent/10"
+              className="inline-flex items-center gap-1 rounded-full border border-foreground/20 bg-white px-3 py-1.5 text-sm font-semibold text-header hover:bg-accent/10"
+              title="Account settings"
             >
-              Account
+              <Settings className="h-4 w-4" />
             </Link>
+          )}
+
+          {!user && (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 rounded-full border border-foreground/20 bg-white px-3 py-1.5 text-sm font-semibold text-header hover:bg-accent/10"
+              title="Account settings"
+            >
+              <span className="hidden sm:inline">Login / Register</span>
+            </Link>
+          )}
+
+          {user && (
             <button
               onClick={() => logout()}
-              className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-black"
+              className="inline-flex items-center gap-1 rounded-full border border-foreground/20 px-3 py-1.5 text-sm font-semibold text-header hover:bg-foreground/20"
             >
-              Logout
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Logout</span>
             </button>
-          </div>
-        ) : (
-          <Link href="/login" className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-black">
-            Login
-          </Link>
-        )}
+          )}
+        </div>
       </nav>
     </header>
   );

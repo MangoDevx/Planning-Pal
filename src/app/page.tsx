@@ -60,7 +60,7 @@ export default function LandingPage() {
           </div>
 
           <div className="z-10 flex-1">
-            <Carousel autoPlayMs={400000}>
+            <Carousel autoPlayMs={6000}>
               <CalendarSlide />
               <GraphSlide />
             </Carousel>

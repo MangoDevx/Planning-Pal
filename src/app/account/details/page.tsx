@@ -56,7 +56,7 @@ export default function AccountDetails() {
                             <div className="h-14 w-14 rounded-full bg-surface/40" />
                         )}
                         <div>
-                            <h1 className="text-xl font-bold text-header">Hi, {user.name ?? "N/A"}</h1>
+                            <h1 className="text-xl font-bold text-header">Hi, {user.name}</h1>
                             <p className="text-sm text-foreground/70">Signed in with Google</p>
                         </div>
                     </header>
