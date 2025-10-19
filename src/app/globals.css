@@ -1,126 +1,247 @@
 @import "tailwindcss";
 
+/* ---------- Theme (Tailwind v4 @theme) ---------- */
 @theme {
   --color-background: oklch(0.35 0.055 185);
-  /* a bit darker for contrast */
+  /* page bg */
   --color-surface: oklch(0.58 0.045 175);
-  /* lighter cards vs bg */
+  /* cards */
   --color-accent: oklch(0.82 0.12 150);
-  /* strong but readable */
+  /* primary */
   --color-foreground: oklch(0.20 0.04 160);
-  /* body text on light */
+  /* body text (light) */
   --color-header: oklch(0.07 0.02 160);
   /* headings on light */
   --color-subheader: oklch(0.98 0.02 160);
   /* headings on dark */
   --color-icon: oklch(0.72 0.18 150);
-  /* reduce chroma to match accent */
+
+  /* dark section bg after hero */
+  --color-landing-dark: oklch(0.1913 0 0);
+
+  /* accent tints for pills/badges */
+  --mint: oklch(0.80 0.09 155);
+  --sky: oklch(0.84 0.12 210);
+  --rose: oklch(0.78 0.14 20);
 }
 
+/* ---------- Base ---------- */
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: Inter, Helvetica, sans-serif;
+  }
+
   button {
     @apply cursor-pointer;
   }
 }
 
+/* ---------- Reusable utilities / components ---------- */
 @layer components {
-  .login-page input {
-    @apply text-black placeholder-slate-500;
-  }
-
   .site-container {
     @apply mx-auto max-w-6xl px-4 sm:px-6 lg:px-8;
   }
 
   .site-container-wide {
-    @apply mx-auto max-w-full px-6 lg:px-8 xl:px-10;
+    @apply mx-auto max-w-[1400px] px-6 lg:px-10;
   }
 
-  .navItem {
-    @apply inline-flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-foreground/10 text-foreground;
+  .hero-wrap {
+    @apply mx-auto w-full max-w-[1400px] px-6 sm:px-8;
   }
 
   .icon {
     @apply h-4 w-4;
   }
+
+  .login-page input {
+    @apply text-black placeholder-slate-500;
+  }
+
+  /* Nav */
+  .nav-shell {
+    @apply sticky top-3 z-50 transition-all duration-300;
+  }
+
+  .nav-glass {
+    @apply backdrop-blur-md;
+  }
+
+  .nav-solid {
+    @apply bg-white border border-foreground/10 shadow-lg;
+  }
+
+  .nav-pill {
+    @apply rounded-full px-3 py-1.5 text-lg text-white hover:text-accent;
+  }
+
+  .nav-pill-solid {
+    @apply rounded-full px-3 py-1.5 text-lg text-black hover:text-accent;
+  }
+
+  .nav-rail {
+    @apply absolute -bottom-1 h-0.5 rounded-full bg-accent;
+    transition: left .3s cubic-bezier(.2, .8, .2, 1), width .3s cubic-bezier(.2, .8, .2, 1);
+  }
+
+  /* Chips */
+  .glass-pill {
+    @apply inline-flex items-center rounded-full px-3 py-1 ring-1;
+    background: color-mix(in oklch, white 15%, transparent);
+    backdrop-filter: blur(6px);
+    --tw-ring-color: color-mix(in oklch, white 25%, transparent);
+  }
+
+  /* Dark section helper */
+  .landing-dark {
+    background: var(--color-landing-dark);
+    color: var(--color-subheader);
+  }
+
+  .glass {
+    background: color-mix(in oklch, white 8%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  .glass-border {
+    /* keep only if you use it in class="" on elements, not with @apply */
+    @apply border;
+    border-color: color-mix(in oklch, white 12%, transparent);
+  }
+
+  .hello-slim {
+    @apply rounded-2xl h-14 px-4 flex items-center justify-between border;
+    background: color-mix(in oklch, white 8%, transparent);
+    backdrop-filter: blur(8px);
+    border-color: color-mix(in oklch, white 12%, transparent);
+  }
+
+  /* ensure icons + text align and look consistent */
+  .dash-btn {
+    @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/85;
+  }
+
+  /* Metric / info blocks used on dashboard */
+  .metric {
+    @apply border rounded-xl px-4 py-3 text-white/90 shadow;
+    background: color-mix(in oklch, white 8%, transparent);
+    border-color: color-mix(in oklch, white 12%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  /* Dashboard side panel + buttons */
+  .dash-side {
+    @apply rounded-2xl p-3 text-white/85 border shadow;
+    background: color-mix(in oklch, white 7%, transparent);
+    border-color: color-mix(in oklch, white 12%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  .dash-btn {
+    @apply flex items-center gap-2 rounded-xl px-3 py-2.5 transition;
+  }
+
+  .dash-btn:hover {
+    background: color-mix(in oklch, white 10%, transparent);
+  }
+
+  /* Pills for event rows */
+  .pill {
+    @apply flex items-center justify-between rounded-xl px-3 py-2 text-sm;
+    color: var(--color-subheader);
+    background: color-mix(in oklch, white 6%, transparent);
+    border: 1px solid color-mix(in oklch, white 10%, transparent);
+  }
+
+  .pill-time {
+    @apply text-xs opacity-80;
+  }
+
+  .pill--green {
+    border-color: color-mix(in oklch, var(--mint) 60%, transparent);
+  }
+
+  .pill--blue {
+    border-color: color-mix(in oklch, var(--sky) 60%, transparent);
+  }
+
+  .pill--rose {
+    border-color: color-mix(in oklch, var(--rose) 60%, transparent);
+  }
 }
 
-body {
-  font-family: Inter, Helvetica, sans-serif;
+
+/* ---------- Animations ---------- */
+@keyframes float {
+
+  0%,
+  100% {
+    transform: translateY(0)
+  }
+
+  50% {
+    transform: translateY(-6px)
+  }
 }
 
-/* Dashboard cards */
-.dashboard-card {
-  @apply rounded-2xl border border-foreground/15 bg-white/95 shadow-sm;
-}
-.dashboard-card h3 {
-  @apply px-4 pt-3 pb-2 text-sm font-semibold text-foreground;
-}
-.dashboard-card .body {
-  @apply px-4 pb-4;
+@keyframes glow {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 rgba(255, 255, 255, 0)
+  }
+
+  50% {
+    box-shadow: 0 10px 30px rgba(255, 255, 255, .08)
+  }
 }
 
-/* Sidebar buttons bigger */
-.dash-side-btn {
-  @apply flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium
-         text-foreground/90 hover:bg-accent/10 hover:text-foreground transition;
-}
-.dash-side-btn svg {
-  @apply h-5 w-5;
+/* down arrow on hero */
+.hero-down {
+  animation: float 2s ease-in-out infinite;
 }
 
-/* Small header “hi, name” */
-.dashboard-hello {
-  @apply dashboard-card h-24 flex items-center px-5;
-}
-.dashboard-hello .avatar {
-  @apply mr-4 grid h-10 w-10 place-items-center rounded-full bg-accent/25 text-foreground;
-}
-.dashboard-hello .name {
-  @apply text-base font-semibold text-foreground;
-}
-.dashboard-hello .sub {
-  @apply text-xs text-foreground/70;
+/* feature / dashboard cards subtle motion */
+.card-float {
+  animation: glow 3.2s ease-in-out infinite;
+  transition: transform .35s ease, background-color .35s ease, border-color .35s ease;
 }
 
-/* Colored list pills */
-.pill {
-  @apply flex items-center justify-between rounded-lg border px-3 py-2 text-sm;
+.card-float:hover {
+  transform: translateY(-6px) scale(1.01);
 }
-.pill-time { @apply text-xs text-foreground/60; }
-.pill--green { @apply border-transparent bg-accent/20; }
-.pill--blue  { @apply border-foreground/15 bg-surface/20; }
-.pill--rose  { @apply border-foreground/15 bg-background/25; }
 
-/* Modern top navbar */
-.nav-modern {
-  @apply sticky top-[env(safe-area-inset-top)] z-50;
+/* route slide (optional hook) */
+.route-container {
+  position: relative;
 }
-.nav-modern .shell {
-  @apply mx-auto max-w-7xl rounded-2xl border border-foreground/15 bg-white/95
-         backdrop-blur px-4 sm:px-6 py-2.5 shadow;
+
+.route-enter {
+  animation: slide-in .5s cubic-bezier(.2, .8, .2, 1);
 }
-.nav-modern .bar {
-  @apply flex items-center gap-3;
+
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0
+  }
+
+  to {
+    transform: translateX(0);
+    opacity: 1
+  }
 }
-.nav-modern .brand {
-  @apply flex items-center gap-2 font-semibold text-foreground;
-}
-.nav-modern .rail {
-  @apply mx-auto hidden gap-1 sm:flex;
-}
-.nav-modern .rail a {
-  @apply relative rounded-lg px-3 py-1.5 text-sm text-foreground/80 hover:bg-accent/10;
-}
-.nav-modern .rail a[data-active="true"]::after{
-  content:""; @apply absolute left-2 right-2 -bottom-[6px] h-[2px] bg-accent rounded-full;
-}
-.nav-modern .actions {
-  @apply ml-auto flex items-center gap-2;
-}
-.nav-modern .btn {
-  @apply rounded-xl border border-foreground/15 bg-white px-3 py-1.5 text-sm font-medium hover:bg-accent/10;
-}
-.nav-modern .cta {
-  @apply rounded-xl bg-accent px-3 py-1.5 text-sm font-semibold text-foreground hover:opacity-90;
+
+/* reduce motion */
+@media (prefers-reduced-motion: reduce) {
+
+  .hero-down,
+  .card-float,
+  .route-enter {
+    animation: none !important;
+  }
 }

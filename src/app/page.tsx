@@ -1,128 +1,149 @@
 import Navbar from "./components/Navbar";
-import { FeatureCard } from "./components/FeatureCard";
 import Carousel from "./components/Carousel";
 import CalendarSlide from "./components/CalendarSlide";
 import GraphSlide from "./components/GraphSlide";
-import { Calendar, Boxes, Users, Rocket, HatGlasses, Code } from "lucide-react";
+import { Rocket, HatGlasses, Code, ChevronDown } from "lucide-react";
 
 export default function LandingPage() {
   return (
     <main>
-      <div className="site-container">
-        <Navbar />
-
-        {/* Hero */}
-        <section className="relative isolate overflow-hidden mt-8 flex flex-col md:flex-row md:items-center gap-8 rounded-3xl bg-white p-6 pb-24 shadow-2xl md:p-12">
-          <svg
-            className="pointer-events-none absolute -bottom-4 left-0 right-0 mx-auto hidden h-40 w-full -z-10 sm:block"
-            viewBox="0 0 1440 320"
-            preserveAspectRatio="none"
-            aria-hidden
-          >
-            <path
-              fill="url(#wave)"
-              d="M0,192L60,165.3C120,139,240,85,360,74.7C480,64,600,96,720,133.3C840,171,960,213,1080,197.3C1200,181,1320,107,1380,69.3L1440,32V320H0Z"
-            />
-            <defs>
-              <linearGradient id="wave" x1="0" x2="1">
-                <stop offset="0%" stopColor="var(--color-accent)" />
-                <stop offset="100%" stopColor="var(--color-surface)" />
-              </linearGradient>
-            </defs>
-          </svg>
-
-          <div className="flex-1 sm:pb-28">
-            <p className="mb-3 inline-block rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-header ring-1 ring-accent/30">
+      <Navbar />
+      
+      {/* HERO */}
+      <section id="hero" className="relative min-h-[calc(100svh-10svh)] flex items-center">
+        <div className="site-container-wide grid grid-cols-1 lg:grid-cols-12 gap-10 w-full">
+          {/* left copy */}
+          <div className="lg:col-span-6 flex flex-col justify-center">
+            <p className="mb-3 inline-flex w-fit items-center rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold text-accent ring-1 ring-accent/50 backdrop-blur-sm">
               Essential • Interactive • Cooperative
             </p>
-            <h1 className="text-3xl font-extrabold tracking-tight text-header sm:text-4xl md:text-5xl">
+
+            <h1 className="text-[clamp(2rem,6vw,4rem)] leading-[1.05] font-extrabold tracking-tight text-subheader">
               Plan the perfect story.
             </h1>
-            <p className="mt-4 max-w-xl text-surface">
+            <p className="mt-4 max-w-xl text-accent/85">
               Planning Pal turns your schedule into a visual flow. Connect
               moments, explore paths, and see how your days fit together.
               Organize not just what happens, but how it unfolds.
             </p>
-            <div id="cta" className="mt-5 flex flex-wrap gap-2.5">
-              <a
-                href=""
-                className="rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-black shadow hover:opacity-95"
-              >
-                Try the demo
+
+            <div className="mt-6 flex gap-3">
+              <a href="#features" className="rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-black hover:opacity-95">
+                Get started
               </a>
-              <a
-                href="#features"
-                className="rounded-full border border-accent/40 bg-white px-4 py-2.5 text-sm font-semibold text-header hover:bg-accent/10"
-              >
+              <a href="#features" className="rounded-full border border-accent/40 bg-white/5 px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent/10">
                 Explore Features
               </a>
             </div>
           </div>
 
-          <div className="z-10 flex-1">
-            <Carousel autoPlayMs={6000}>
-              <CalendarSlide />
-              <GraphSlide />
-            </Carousel>
+          {/* right visual */}
+          <div className="lg:col-span-6 flex min-h-[420px]">
+            <div className="w-full rounded-3xl border border-foreground/10 bg-white/6 p-4 shadow">
+              <Carousel autoPlayMs={4000}>
+                <CalendarSlide />
+                <GraphSlide />
+              </Carousel>
+            </div>
           </div>
-        </section>
+        </div>
 
-        <section id="features" className="mt-14">
-          <h2 className="text-center text-3xl font-bold text-subheader">
-            Why Planning Pal
-          </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-center text-accent">
-            A task is more than a box on a calendar, for many it is a lifeline.
-            Plan, visualize, collaborate, and discuss all in one place.
-          </p>
+        {/* Larger animated down control */}
+        <a
+          href="#features"
+          aria-label="Scroll to features"
+          className="hero-down absolute bottom-8 left-1/2 -translate-x-1/2 grid h-14 w-14 place-items-center rounded-full border border-foreground/25 bg-white/10 backdrop-blur hover:bg-white/16"
+        >
+          <ChevronDown className="h-7 w-7 text-foreground/85" />
+        </a>
+      </section>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {[
-              {
-                title: "Essential Calendar",
-                desc: "Everything you would want from a calendar and no more. No junk or bloat, just what you need.",
-                icon: <Calendar className="h-8 w-8 text-icon" />,
-              },
-              {
-                title: "Visual Connections",
-                desc: "Instead of just listing tasks, you can draw how one moment leads to another like sketching your day. It’s a visual way to organize time, explore possibilities, and understand the flow of your work or life.",
-                icon: <Boxes className="h-8 w-8 text-icon" />,
-              },
-              {
-                title: "Collaboration",
-                desc: "Create a session to share your plan with teammates in real-time! Comment, chat, and plan with everyone involved.",
-                icon: <Users className="h-8 w-8 text-icon" />,
-              },
-              {
-                title: "Modern",
-                desc: "Made with some of the latest technology to ensure a smooth and responsive experience.",
-                icon: <Rocket className="h-8 w-8 text-icon" />,
-              },
-              {
-                title: "Private",
-                desc: "Your data is yours. No tracking, no ads, no selling your data. You can even host your own Pal Planner (WIP).",
-                icon: <HatGlasses className="h-8 w-8 text-icon" />,
-              },
-              {
-                title: "Open Source",
-                desc: "Completely open source! Check out the code on GitHub and contribute if you like. (WIP)",
-                icon: <Code className="h-8 w-8 text-icon" />,
-              },
-            ].map((f) => (
-              <FeatureCard
-                key={f.title}
-                title={f.title}
-                desc={f.desc}
-                icon={f.icon}
+      {/* ----- DARK THEME SECTIONS ----- */}
+      <div className="bg-[oklch(0.1913_0_0)] text-[oklch(0.92_0_0)]">
+        {/* FEATURES — lively animated cards */}
+        <section id="features" className="min-h-svh flex items-center py-20">
+          <div className="site-container-wide w-full">
+            <h2 className="text-center text-3xl font-bold">Why Planning Pal</h2>
+            <p className="mx-auto mt-3 max-w-2xl text-center text-accent">
+              A task is more than a box on a calendar, for many it is a lifeline.
+              Plan, visualize, collaborate, and discuss all in one place.
+            </p>
+
+            {/* Top: two big feature tiles */}
+            <div className="mt-12 grid gap-6 lg:grid-cols-2">
+              <div className="card-float rounded-2xl border border-white/10 bg-white/5 p-6">
+                <h3 className="text-xl font-semibold text-accent">Collaborative calendar</h3>
+                <p className="mt-2 text-white/80">
+                  Share a live calendar. Invite teammates, react, comment, and plan together.
+                  Presence indicators and history keep everyone aligned.
+                </p>
+                <div className="mt-6 h-56 rounded-xl border border-white/10 bg-white/5 grid place-items-center text-white/60">
+                  mini-collab preview (TBD)
+                </div>
+              </div>
+
+              <div className="card-float rounded-2xl border border-white/10 bg-white/5 p-6">
+                <h3 className="text-xl font-semibold text-accent">Visual workflow builder</h3>
+                <p className="mt-2 text-white/80">
+                  Drag nodes, connect paths, and define optional branches. Build flows that
+                  show how moments unfold across time.
+                </p>
+                <div className="mt-6 h-56 rounded-xl border border-white/10 bg-white/5 grid place-items-center text-white/60">
+                  visual builder preview (TBD)
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom: three animated info cards */}
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              <InfoCard
+                title="Modern"
+                desc="Built with a modern stack for speed and reliability."
+                icon={<Rocket className="h-7 w-7 text-accent" />}
+                accent="from-[oklch(0.7_0.09_150)] to-[oklch(0.76_0.12_150)]"
               />
-            ))}
+              <InfoCard
+                title="Privacy"
+                desc="Your data is yours. No tracking or ads. Self-hostable (WIP)."
+                icon={<HatGlasses className="h-7 w-7 text-accent" />}
+                accent="from-[oklch(0.72_0.06_140)] to-[oklch(0.78_0.07_140)]"
+              />
+              <InfoCard
+                title="Open Source"
+                desc="Open source. Read the code, contribute, make it yours (WIP)."
+                icon={<Code className="h-7 w-7 text-accent" />}
+                accent="from-[oklch(0.75_0.1_160)] to-[oklch(0.82_0.12_160)]"
+              />
+            </div>
           </div>
         </section>
-
-        <footer className="mt-5 text-center text-xs text-accent/80">
-          <p>© {new Date().getFullYear()} PlanningPal. All rights reserved.</p>
-        </footer>
       </div>
     </main>
+  );
+}
+
+/* Small animated info card */
+function InfoCard({
+  title,
+  desc,
+  icon,
+  accent,
+}: {
+  title: string;
+  desc: string;
+  icon: React.ReactNode;
+  accent: string;
+}) {
+  return (
+    <div className="card-float group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+      <div className={`absolute -inset-1 opacity-0 group-hover:opacity-20 blur-2xl transition-opacity bg-gradient-to-tr ${accent}`} />
+      <div className="relative flex items-start gap-3">
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 border border-white/15">{icon}</div>
+        <div>
+          <h4 className="font-semibold text-accent">{title}</h4>
+          <p className="mt-1 text-sm text-white/75">{desc}</p>
+        </div>
+      </div>
+    </div>
   );
 }

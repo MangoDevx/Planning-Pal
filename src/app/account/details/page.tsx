@@ -2,7 +2,7 @@
 
 import Navbar from "@/app/components/Navbar";
 import Image from "next/image";
-import { useAuthUser } from "@/app/hooks/useAuthUser";
+import { useAuthUser } from "@/lib/hooks/useAuthUser";
 import { logout } from "@/lib/api";
 import Link from "next/link";
 

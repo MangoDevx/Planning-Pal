@@ -1,7 +1,7 @@
 "use client";
 import { Calendar, ArrowBigLeft, ArrowBigRight } from "lucide-react";
 
-export default function CalendarSlide() {
+export default function CalendarSlide({ fluid = false }: { fluid?: boolean }) {
   const today = new Date();
   const start = new Date(today);
   start.setDate(today.getDate() - today.getDay());
@@ -15,7 +15,14 @@ export default function CalendarSlide() {
   const todayIndex = 7 + weekday;
 
   return (
-    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-icon/10 to-white shadow h-[260px] sm:h-[300px] md:h-[340px] lg:h-[360px]">
+    <div
+      className={
+        [
+          "relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-icon/10 to-white shadow",
+          fluid ? "h-full" : "h-[260px] sm:h-[300px] md:h-[340px] lg:h-[360px]",
+        ].join(" ")
+      }
+    >
       <div className="absolute inset-4 flex flex-col rounded-2xl border border-slate-100/60 bg-white p-3 pb-4 shadow-[inset_0_1px_0_rgba(99,102,241,0.06)]">
         {/* Header */}
         <div className="mb-3 flex shrink-0 items-center justify-between">
@@ -64,10 +71,7 @@ export default function CalendarSlide() {
                   .join(" ")}
               >
                 {i === 6 && (
-                  <div
-                    className="absolute left-1 right-1 top-1 z-10 flex items-center gap-1 rounded-md bg-gradient-to-r from-indigo-100 to-indigo-200 px-1.5 py-1 text-[10px] leading-[12px] font-medium text-indigo-700 shadow-sm"
-                    title="Design meeting with Bob"
-                  >
+                  <div className="absolute left-1 right-1 top-1 z-10 flex items-center gap-1 rounded-md bg-gradient-to-r from-indigo-100 to-indigo-200 px-1.5 py-1 text-[10px] leading-[12px] font-medium text-indigo-700 shadow-sm">
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
                     <span className="block max-w-full whitespace-nowrap overflow-hidden text-ellipsis">
                       Design meeting with Bob
@@ -75,10 +79,7 @@ export default function CalendarSlide() {
                   </div>
                 )}
                 {i === 16 && (
-                  <div
-                    className="absolute left-1 right-1 bottom-1 z-10 flex items-center gap-1 rounded-md bg-gradient-to-r from-emerald-100 to-emerald-200 px-1.5 py-1 text-[10px] leading-[12px] font-medium text-emerald-700 shadow-sm"
-                    title="Standup with team (snooze)"
-                  >
+                  <div className="absolute left-1 right-1 bottom-1 z-10 flex items-center gap-1 rounded-md bg-gradient-to-r from-emerald-100 to-emerald-200 px-1.5 py-1 text-[10px] leading-[12px] font-medium text-emerald-700 shadow-sm">
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                     <span className="block max-w-full whitespace-nowrap overflow-hidden text-ellipsis">
                       Standup with team (snooze)

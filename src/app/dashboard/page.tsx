@@ -1,24 +1,29 @@
-import { Calendar, Clock, Home, LogOut, NotebookPen, PlusCircle, Settings, Share2 } from "lucide-react";
+"use client";
+
 import Link from "next/link";
-import DashboardCard from "@/app/components/DashboardCard";
+import Image from "next/image";
+import { Calendar, Clock, Home, LogOut, PlusCircle, Settings, Share2 } from "lucide-react";
 import Navbar from "@/app/components/Navbar";
-import { useAuthUser } from "@/app/hooks/useAuthUser";
+import DashboardCard from "@/app/components/DashboardCard";
+import InfoCard from "@/app/components/InfoCard";
+import { useAuthUser } from "@/lib/hooks/useAuthUser";
+import { logout } from "@/lib/api";
+import CalendarSlide from "@/app/components/CalendarSlide";
 
 export default function Dashboard() {
     const user = useAuthUser();
 
-    // loading
     if (user === undefined) {
         return (
-            <main>
-                <div className="pt-4 flex justify-center"><Navbar /></div>
+            <main className="landing-dark min-h-screen">
+                <div className="pt-3"><Navbar /></div>
                 <section className="site-container py-14">
-                    <div className="mx-auto max-w-md rounded-2xl border border-foreground/15 bg-white/80 p-6 shadow">
-                        <div className="h-6 w-32 animate-pulse rounded bg-foreground/20 mb-4" />
+                    <div className="mx-auto max-w-md glass glass-border rounded-2xl p-6">
+                        <div className="h-6 w-32 animate-pulse rounded bg-white/15 mb-4" />
                         <div className="space-y-2">
-                            <div className="h-4 w-3/4 animate-pulse rounded bg-foreground/10" />
-                            <div className="h-4 w-2/3 animate-pulse rounded bg-foreground/10" />
-                            <div className="h-4 w-1/2 animate-pulse rounded bg-foreground/10" />
+                            <div className="h-4 w-3/4 animate-pulse rounded bg-white/10" />
+                            <div className="h-4 w-2/3 animate-pulse rounded bg-white/10" />
+                            <div className="h-4 w-1/2 animate-pulse rounded bg-white/10" />
                         </div>
                     </div>
                 </section>
@@ -26,99 +31,136 @@ export default function Dashboard() {
         );
     }
 
-    // not signed in -> send to login
     if (!user) {
-        if (typeof window !== "undefined")
-            window.location.href = "/login";
+        if (typeof window !== "undefined") window.location.href = "/login";
         return null;
     }
 
     return (
-        <main className="mx-auto max-w-[1400px] px-4 sm:px-6 py-4 min-h-[92vh]">
-            <div className="grid grid-cols-[240px_1fr] gap-5">
-                {/* Side nav */}
-                <aside className="rounded-2xl border border-foreground/15 bg-white/95 p-3">
-                    <div className="px-2 pb-2 text-sm font-semibold text-foreground/80">My Panel</div>
-                    <nav className="grid gap-2">
-                        <Link href="/" className="dash-side-btn"><Home />Home</Link>
-                        <Link href="/calendars" className="dash-side-btn"><Calendar />Calendars</Link>
-                        <Link href="/calendars/new" className="dash-side-btn"><PlusCircle />New calendar</Link>
-                        <Link href="/sessions" className="dash-side-btn"><Share2 />Session codes</Link>
-                    </nav>
-                    <div className="mt-auto pt-4">
-                        <Link href="/logout" className="dash-side-btn text-green-900"><LogOut />Logout</Link>
-                    </div>
-                </aside>
+        <main className="landing-dark min-h-svh">
+            <div className="pt-3"><Navbar /></div>
 
-                {/* Main */}
-                <div className="grid grid-rows-[auto_1fr] gap-5">
-                    {/* Hello (slim) */}
-                    <section className="dashboard-hello">
-                        <div className="avatar">👤</div>
-                        <div>
-                            <div className="name">Hi, {user.name}</div>
-                            <div className="sub">Welcome back</div>
+            <section className="mx-auto w-[min(1500px,96%)] pt-4 pb-12">
+                <div className="grid grid-cols-[260px_1fr] gap-6 min-h-[calc(100svh-120px)]">
+                    {/* SIDE NAV */}
+                    <aside className="dash-side">
+                        <div className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-white/60">
+                            My Panel
                         </div>
-                    </section>
+                        <nav className="grid gap-1.5">
+                            <Link href="/" className="dash-btn"><Home className="icon" /> <span>Home</span></Link>
+                            <Link href="/calendars" className="dash-btn"><Calendar className="icon" /> <span>Calendars</span></Link>
+                            <Link href="/calendars/new" className="dash-btn"><PlusCircle className="icon" /> <span>New calendar</span></Link>
+                            <Link href="/sessions" className="dash-btn"><Share2 className="icon" /> <span>Session codes</span></Link>
+                            <Link href="/account/details" className="dash-btn"><Settings className="icon" /> <span>Settings</span></Link>
+                        </nav>
 
-                    {/* Grid */}
-                    <div className="grid grid-cols-12 gap-5">
-                        {/* Today */}
-                        <DashboardCard title="Today" className="col-span-5">
-                            <ul className="grid gap-2">
-                                <li className="pill pill--green">
-                                    <span>Business meeting</span><span className="pill-time"><Clock className="inline h-3 w-3 mr-1" />08:30 AM</span>
-                                </li>
-                                <li className="pill pill--blue">
-                                    <span>Shop for dinner</span><span className="pill-time">11:00 AM</span>
-                                </li>
-                                <li className="pill pill--rose">
-                                    <span>TV: new episode</span><span className="pill-time">10:30 PM</span>
-                                </li>
-                            </ul>
-                        </DashboardCard>
+                        <div className="mt-auto pt-3">
+                            <button onClick={() => logout()} className="dash-btn text-[var(--color-accent)]">
+                                <LogOut className="icon" /> <span>Logout</span>
+                            </button>
+                        </div>
+                    </aside>
 
-                        {/* Calendar mini */}
-                        <DashboardCard title="Calendar" className="col-span-4">
-                            <div className="grid h-40 place-items-center text-foreground/60">Mini calendar (TBD)</div>
-                        </DashboardCard>
+                    {/* MAIN COLUMN */}
+                    <div className="grid grid-rows-[auto_1fr] gap-6">
+                        {/* HELLO (slim) */}
+                        <section className="hello-slim">
+                            <div className="flex items-center gap-3">
+                                <Image
+                                    className="rounded-full ring-1 ring-white/20"
+                                    src={user.avatarUrl}
+                                    width={28}
+                                    height={28}
+                                    alt="avatar"
+                                />
+                                <div className="leading-tight">
+                                    <div className="text-sm font-semibold text-[var(--color-subheader)]">Hi, {user.name}</div>
+                                    <div className="text-xs text-white/70">Welcome back</div>
+                                </div>
+                            </div>
+                            <Link
+                                href="/calendars/new"
+                                className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm glass glass-border hover:bg-white/10"
+                            >
+                                <PlusCircle className="icon" />
+                                New calendar
+                            </Link>
+                        </section>
 
-                        {/* Info */}
-                        <DashboardCard title="Information" className="col-span-3">
-                            <dl className="grid gap-2 text-sm">
-                                <div className="flex items-center justify-between"><dt>Active events</dt><dd className="font-semibold">128</dd></div>
-                                <div className="flex items-center justify-between"><dt>Completed events</dt><dd className="font-semibold">57</dd></div>
-                                <div className="flex items-center justify-between"><dt>Time to next event</dt><dd className="font-semibold">3h 12m</dd></div>
-                                <div className="flex items-center justify-between"><dt>Important events</dt><dd className="font-semibold">12</dd></div>
-                            </dl>
-                        </DashboardCard>
+                        {/* GRID */}
+                        <div className="grid grid-cols-12 gap-6">
+                            <DashboardCard
+                                title="Today"
+                                className="col-span-5 card-float"
+                                cardClass="glass glass-border text-white/90"
+                            >
+                                <ul className="grid gap-2">
+                                    <li className="pill pill--green">
+                                        <span>Business meeting</span>
+                                        <span className="pill-time"><Clock className="inline h-3 w-3 mr-1" />08:30 AM</span>
+                                    </li>
+                                    <li className="pill pill--blue">
+                                        <span>Shop for dinner</span><span className="pill-time">11:00 AM</span>
+                                    </li>
+                                    <li className="pill pill--rose">
+                                        <span>TV: new episode</span><span className="pill-time">10:30 PM</span>
+                                    </li>
+                                </ul>
+                            </DashboardCard>
 
-                        {/* Notes */}
-                        <DashboardCard title="Notes" className="col-span-5">
-                            <ul className="grid gap-2">
-                                <li className="pill pill--blue">Call a creative agency</li>
-                                <li className="pill pill--green">Buy a book</li>
-                            </ul>
-                        </DashboardCard>
+                            <DashboardCard title="Calendar" className="col-span-4 card-float" cardClass="border-white/10 bg-white/6 text-white/90">
+                                <div className="h-full">
+                                    <CalendarSlide fluid />
+                                </div>
+                            </DashboardCard>
 
-                        {/* Important */}
-                        <DashboardCard title="Important events" className="col-span-4">
-                            <ul className="grid gap-2">
-                                <li className="pill pill--green">Business meeting<span className="pill-time">2:30 PM</span></li>
-                                <li className="pill pill--blue">Release review<span className="pill-time">09:00 AM</span></li>
-                            </ul>
-                        </DashboardCard>
+                            <InfoCard
+                                className="col-span-3 card-float"
+                                rows={[
+                                    { label: "Active events", value: 128 },
+                                    { label: "Completed events", value: 57 },
+                                    { label: "Time to next event", value: "3h 12m" },
+                                    { label: "Important events", value: 12 },
+                                ]}
+                            />
 
-                        {/* Upcoming */}
-                        <DashboardCard title="Upcoming events" className="col-span-3">
-                            <ul className="grid gap-2">
-                                <li className="pill pill--blue">Standup<span className="pill-time">Today 10:00 AM</span></li>
-                                <li className="pill pill--rose">Prototype review<span className="pill-time">Today 3:30 PM</span></li>
-                            </ul>
-                        </DashboardCard>
+                            <DashboardCard
+                                title="Notes"
+                                className="col-span-5 card-float"
+                                cardClass="glass glass-border text-white/90"
+                            >
+                                <ul className="grid gap-2">
+                                    <li className="pill pill--blue">Call a creative agency</li>
+                                    <li className="pill pill--green">Buy a book</li>
+                                </ul>
+                            </DashboardCard>
+
+                            <DashboardCard
+                                title="Important events"
+                                className="col-span-4 card-float"
+                                cardClass="glass glass-border text-white/90"
+                            >
+                                <ul className="grid gap-2">
+                                    <li className="pill pill--green">Business meeting<span className="pill-time">2:30 PM</span></li>
+                                    <li className="pill pill--blue">Release review<span className="pill-time">09:00 AM</span></li>
+                                </ul>
+                            </DashboardCard>
+
+                            <DashboardCard
+                                title="Upcoming events"
+                                className="col-span-3 card-float"
+                                cardClass="glass glass-border text-white/90"
+                            >
+                                <ul className="grid gap-2">
+                                    <li className="pill pill--blue">Standup<span className="pill-time">Today 10:00 AM</span></li>
+                                    <li className="pill pill--rose">Prototype review<span className="pill-time">Today 3:30 PM</span></li>
+                                </ul>
+                            </DashboardCard>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </section>
         </main>
     );
 }
