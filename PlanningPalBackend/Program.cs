@@ -1,0 +1,109 @@
+using System.Diagnostics;
+using System.Net;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using PlanningPalBackend;
+using PlanningPalBackend.Models;
+using PlanningPalBackend.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(o =>
+{
+    if (builder.Environment.IsDevelopment())
+    {
+        o.Listen(IPAddress.Loopback, 5055, lo => lo.UseHttps());
+    }
+    else
+    {
+        o.Listen(IPAddress.Any, 5055);
+    }
+});
+
+// Configure my DB and other services
+var cs = "Data Source=data.db";
+builder.Services.AddDbContextFactory<AppDb>(o => o.UseSqlite(cs));
+builder.Services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
+builder.Services.AddHostedService<BackgroundTaskQueueService>();
+builder.Services.AddScoped<IUserService, UserService>();
+
+
+var frontendOrigins = new string[] { "https://planning.keithrm.com", "https://localhost:3000" };
+builder.Services.AddCors(o =>
+    o.AddDefaultPolicy(p =>
+        p.WithOrigins(frontendOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials()));
+
+builder.Services.AddAuthentication(opts =>
+    {
+        opts.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+        opts.DefaultChallengeScheme = "Google";
+        opts.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    })
+    .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, o =>
+    {
+        o.Cookie.Name = "pp_auth";
+        o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        o.Cookie.SameSite = SameSiteMode.None;
+        o.SlidingExpiration = true;
+        o.ExpireTimeSpan = TimeSpan.FromDays(14);
+    })
+    .AddGoogle("Google", o =>
+    {
+        o.ClientId = builder.Configuration["Google:ClientId"]!;
+        o.ClientSecret = builder.Configuration["Google:ClientSecret"]!;
+        o.ClaimActions.MapJsonKey("urn:google:picture", "picture");
+        o.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+        o.SaveTokens = true;
+
+        o.Events.OnTicketReceived += context =>
+        {
+            var queue = context.HttpContext.RequestServices.GetRequiredService<IBackgroundTaskQueue>();
+            var principal = context.Principal;
+
+            if (principal is null)
+                return Task.CompletedTask;
+
+            queue.Queue(async _ =>
+            {
+                using var scope = context.HttpContext.RequestServices.CreateScope();
+                var users = scope.ServiceProvider.GetRequiredService<IUserService>();
+                await users.AddUserFromClaimsAsync(principal);
+            });
+
+            return Task.CompletedTask;
+        };
+    });
+
+builder.Services.AddControllers();
+
+var app = builder.Build();
+
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor
+});
+
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
+
+app.UseCors();
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+await MigrateDb();
+app.Run();
+
+async Task MigrateDb()
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+    await db.Database.MigrateAsync();
+}
