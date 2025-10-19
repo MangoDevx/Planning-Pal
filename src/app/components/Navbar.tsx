@@ -120,7 +120,7 @@ export default function Navbar() {
           <span className="font-semibold text-lg text-accent">Planning Pal</span>
         </Link>
 
-        <div ref={centerRef} className="relative hidden md:flex items-center gap-2">
+        <div ref={centerRef} className="relative hidden md:flex items-end gap-2">
           {items.map(it => (
             <Link
               key={it.id}

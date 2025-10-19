@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Calendar, Clock, Home, LogOut, PlusCircle, Settings, Share2 } from "lucide-react";
+import { Calendar, Clock, Home, PlusCircle, Share2 } from "lucide-react";
 import Navbar from "@/app/components/Navbar";
 import DashboardCard from "@/app/components/DashboardCard";
-import InfoCard from "@/app/components/InfoCard";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
-import { logout } from "@/lib/api";
-import CalendarSlide from "@/app/components/CalendarSlide";
+import DashboardCalendar from "@/app/components/DashboardCalendar";
 
 export default function Dashboard() {
     const user = useAuthUser();
@@ -40,26 +38,16 @@ export default function Dashboard() {
         <main className="landing-dark min-h-svh">
             <div className="pt-3"><Navbar /></div>
 
-            <section className="mx-auto w-[min(1500px,96%)] pt-4 pb-12">
-                <div className="grid grid-cols-[260px_1fr] gap-6 min-h-[calc(100svh-120px)]">
-                    {/* SIDE NAV */}
-                    <aside className="dash-side">
-                        <div className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-white/60">
-                            My Panel
-                        </div>
-                        <nav className="grid gap-1.5">
-                            <Link href="/" className="dash-btn"><Home className="icon" /> <span>Home</span></Link>
-                            <Link href="/calendars" className="dash-btn"><Calendar className="icon" /> <span>Calendars</span></Link>
-                            <Link href="/calendars/new" className="dash-btn"><PlusCircle className="icon" /> <span>New calendar</span></Link>
-                            <Link href="/sessions" className="dash-btn"><Share2 className="icon" /> <span>Session codes</span></Link>
-                            <Link href="/account/details" className="dash-btn"><Settings className="icon" /> <span>Settings</span></Link>
+            <section className="mx-auto w-[min(1500px,96%)] pt-4 pb-10">
+                <div className="grid gap-6 min-h-[calc(100svh-120px)] md:grid-cols-[260px_1fr]">
+                    {/* Side nav */}
+                    <aside className="dash-side md:static fixed bottom-0 left-0 right-0 md:h-auto h-14 md:rounded-2xl rounded-none md:border bg-black/90 md:bg-transparent flex md:flex-col items-center md:items-start justify-around md:justify-start md:p-3">
+                        <nav className="flex md:grid gap-4 md:gap-2">
+                            <Link href="/" className="dash-btn"><Home />Home</Link>
+                            <Link href="/calendars" className="dash-btn"><Calendar />Calendars</Link>
+                            <Link href="/calendars/new" className="dash-btn"><PlusCircle />New</Link>
+                            <Link href="/sessions" className="dash-btn"><Share2 />Sessions</Link>
                         </nav>
-
-                        <div className="mt-auto pt-3">
-                            <button onClick={() => logout()} className="dash-btn text-[var(--color-accent)]">
-                                <LogOut className="icon" /> <span>Logout</span>
-                            </button>
-                        </div>
                     </aside>
 
                     {/* MAIN COLUMN */}
@@ -89,7 +77,7 @@ export default function Dashboard() {
                         </section>
 
                         {/* GRID */}
-                        <div className="grid grid-cols-12 gap-6">
+                        <div className="grid grid-cols-12 gap-6 auto-rows-[minmax(260px,1fr)] col-span-full md:col-span-1">
                             <DashboardCard
                                 title="Today"
                                 className="col-span-5 card-float"
@@ -109,21 +97,15 @@ export default function Dashboard() {
                                 </ul>
                             </DashboardCard>
 
-                            <DashboardCard title="Calendar" className="col-span-4 card-float" cardClass="border-white/10 bg-white/6 text-white/90">
-                                <div className="h-full">
-                                    <CalendarSlide fluid />
+                            <DashboardCard
+                                title="Calendar"
+                                className="col-span-12 md:col-span-7 card-float"
+                                cardClass="border-white/10 bg-white/6 text-white/90 h-full"
+                            >
+                                <div className="h-[360px] sm:h-[420px] md:h-[480px] lg:h-[520px]">
+                                    <DashboardCalendar />
                                 </div>
                             </DashboardCard>
-
-                            <InfoCard
-                                className="col-span-3 card-float"
-                                rows={[
-                                    { label: "Active events", value: 128 },
-                                    { label: "Completed events", value: 57 },
-                                    { label: "Time to next event", value: "3h 12m" },
-                                    { label: "Important events", value: 12 },
-                                ]}
-                            />
 
                             <DashboardCard
                                 title="Notes"
