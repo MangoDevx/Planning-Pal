@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Navbar from "../components/Navbar";
 import Image from "next/image";
+import { beginLogin } from "../../lib/api";
 
 export default function LoginPage() {
   return (
@@ -23,7 +24,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-foreground/20 bg-accent px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent/10"
-                onClick={() => (window.location.href = "/api/auth/google")}
+                onClick={() => beginLogin("/account/details")}
               >
                 <Image
                   src="/assets/google-icon.svg"
