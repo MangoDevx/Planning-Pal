@@ -1,39 +1,42 @@
+// app/components/Navbar.tsx
 "use client";
 import Image from "next/image";
-import { User2 } from "lucide-react";
 import Link from "next/link";
+import { useAuthUser } from "../hooks/useAuthUser";
+import { beginLogin, logout } from "@/lib/api";
 
 export default function Navbar() {
+  const user = useAuthUser();
+
   return (
     <header className="pt-3 px-3 sm:px-4">
-      <div className="relative mx-auto w-[min(92vw,440px)] sm:w-[min(92vw,640px)]">
-        <nav className="flex w-full items-center gap-2 sm:gap-3 rounded-2xl border border-white/20 bg-white shadow-lg px-3 py-2 sm:px-5 sm:py-3 backdrop-blur-md">
-          <Link href="/" className="flex items-center gap-2 sm:gap-3">
-            <Image
-              src="/assets/logo.svg"
-              alt="Planning Pal"
-              width={28}
-              height={28}
-              className="sm:h-9 sm:w-9"
-            />
-            <span className="text-sm sm:text-xl font-semibold tracking-tight text-surface">
-              Planning&nbsp;Pal
-            </span>
-          </Link>
+      <nav className="flex items-center justify-between rounded-2xl bg-white px-4 py-3 shadow-lg">
+        <Link href="/" className="flex items-center gap-2">
+          <Image src="/assets/logo.svg" alt="Planning Pal" width={28} height={28} />
+          <span className="text-lg font-semibold text-header">Planning&nbsp;Pal</span>
+        </Link>
 
-          <div className="flex-1" />
-
+        {user ? (
           <div className="flex items-center gap-2">
             <Link
-              href="/login"
-              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-sm font-semibold text-header hover:bg-white transition"
+              href="/account/details"
+              className="rounded-full border border-foreground/20 bg-white px-3 py-1.5 text-sm font-semibold text-foreground hover:bg-accent/10"
             >
-              <User2 className="h-4 w-4 sm:hidden" />
-              <span className="hidden sm:inline">Account</span>
+              Account
             </Link>
+            <button
+              onClick={() => logout()}
+              className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-black"
+            >
+              Logout
+            </button>
           </div>
-        </nav>
-      </div>
+        ) : (
+          <Link href="/login" className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-black">
+            Login
+          </Link>
+        )}
+      </nav>
     </header>
   );
 }

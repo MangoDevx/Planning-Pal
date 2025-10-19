@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { me } from "../../lib/api";
+import { getuser } from "@/lib/api";
 
-type AuthUser = Awaited<ReturnType<typeof me>>;
+type AuthUser = Awaited<ReturnType<typeof getuser>>;
 
 export function useAuthUser() {
   const [user, setUser] = useState<AuthUser | undefined>(undefined);
   useEffect(() => {
-    me()
+    getuser()
       .then(setUser)
       .catch(() => setUser(null));
   }, []);

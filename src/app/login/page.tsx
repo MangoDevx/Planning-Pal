@@ -8,12 +8,10 @@ import { beginLogin } from "../../lib/api";
 export default function LoginPage() {
   return (
     <main>
-      <div className="pt-4 flex justify-center">
+      <div className="site-container">
         <Navbar />
-      </div>
 
-      <section className="site-container">
-        <div className="min-h-[calc(100vh-30vh)] grid place-items-center py-8">
+        <div className="mx-auto pt-24 grid place-items-center py-8">
           <div className="w-full max-w-md rounded-[28px] border border-accent/30 bg-white/95 shadow-2xl backdrop-blur p-6 sm:p-7">
             <div className="mb-5 text-center">
               <h1 className="text-2xl font-bold text-header">Welcome</h1>
@@ -24,7 +22,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-foreground/20 bg-accent px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent/10"
-                onClick={() => beginLogin("/account/details")}
+                onClick={() => beginLogin("/")}
               >
                 <Image
                   src="/assets/google-icon.svg"
@@ -44,7 +42,7 @@ export default function LoginPage() {
             </div>
           </div>
         </div>
-      </section>
+      </div>
     </main>
   );
 }
