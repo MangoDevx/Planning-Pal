@@ -2,63 +2,43 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Settings, LayoutDashboard, LogOut } from "lucide-react";
-import { useAuthUser } from "@/app/hooks/useAuthUser";
-import { logout } from "@/lib/api";
+import { useAuthUser } from "@/app/hooks/useAuthUser"; // your hook name
+import { Settings, LayoutGrid } from "lucide-react";
 
 export default function Navbar() {
-  const user = useAuthUser(); // undefined=loading, null=signed out, {…}=in
+  const user = useAuthUser(); // undefined=loading, null=signed out, object=signed in
 
   return (
-    <header className="pt-4">
-      <nav className="site-container flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow">
-        <Link href="/" className="flex items-center gap-2">
-          <Image src="/assets/logo.svg" alt="Planning Pal" width={28} height={28} />
-          <span className="text-lg font-semibold text-header">Planning Pal</span>
-        </Link>
+    <header className="nav-modern">
+      <div className="shell">
+        <div className="bar">
+          <Link href="/" className="brand">
+            <Image src="/assets/logo.svg" alt="Planning Pal" width={28} height={28} />
+            <span>Planning&nbsp;Pal</span>
+          </Link>
 
-        <div className="ml-auto flex items-center gap-2">
-          {user && (
+          <nav className="rail">
+            <Link href="/" data-active="true">Home</Link>
+            <Link href="/#features">Features</Link>
+            <Link href="/#tech">Tech</Link>
+          </nav>
+
+          <div className="actions">
+            {user && (
+              <Link href="/dashboard" className="btn inline-flex items-center gap-1">
+                <LayoutGrid className="h-4 w-4" /> Dashboard
+              </Link>
+            )}
             <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-header hover:opacity-90"
+              href={user ? "/account/details" : "/login"}
+              className={user ? "btn" : "cta"}
+              aria-label="Account"
             >
-              <LayoutDashboard className="h-4 w-4" />
-              Dashboard
+              {user ? <span className="inline-flex items-center gap-1"><Settings className="h-4 w-4" /> Account</span> : "Sign in"}
             </Link>
-          )}
-
-          {user && (
-            <Link
-              href="/account/details"
-              className="inline-flex items-center gap-1 rounded-full border border-foreground/20 bg-white px-3 py-1.5 text-sm font-semibold text-header hover:bg-accent/10"
-              title="Account settings"
-            >
-              <Settings className="h-4 w-4" />
-            </Link>
-          )}
-
-          {!user && (
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1 rounded-full border border-foreground/20 bg-white px-3 py-1.5 text-sm font-semibold text-header hover:bg-accent/10"
-              title="Account settings"
-            >
-              <span className="hidden sm:inline">Login / Register</span>
-            </Link>
-          )}
-
-          {user && (
-            <button
-              onClick={() => logout()}
-              className="inline-flex items-center gap-1 rounded-full border border-foreground/20 px-3 py-1.5 text-sm font-semibold text-header hover:bg-foreground/20"
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
-          )}
+          </div>
         </div>
-      </nav>
+      </div>
     </header>
   );
 }

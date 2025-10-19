@@ -48,3 +48,79 @@
 body {
   font-family: Inter, Helvetica, sans-serif;
 }
+
+/* Dashboard cards */
+.dashboard-card {
+  @apply rounded-2xl border border-foreground/15 bg-white/95 shadow-sm;
+}
+.dashboard-card h3 {
+  @apply px-4 pt-3 pb-2 text-sm font-semibold text-foreground;
+}
+.dashboard-card .body {
+  @apply px-4 pb-4;
+}
+
+/* Sidebar buttons bigger */
+.dash-side-btn {
+  @apply flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium
+         text-foreground/90 hover:bg-accent/10 hover:text-foreground transition;
+}
+.dash-side-btn svg {
+  @apply h-5 w-5;
+}
+
+/* Small header “hi, name” */
+.dashboard-hello {
+  @apply dashboard-card h-24 flex items-center px-5;
+}
+.dashboard-hello .avatar {
+  @apply mr-4 grid h-10 w-10 place-items-center rounded-full bg-accent/25 text-foreground;
+}
+.dashboard-hello .name {
+  @apply text-base font-semibold text-foreground;
+}
+.dashboard-hello .sub {
+  @apply text-xs text-foreground/70;
+}
+
+/* Colored list pills */
+.pill {
+  @apply flex items-center justify-between rounded-lg border px-3 py-2 text-sm;
+}
+.pill-time { @apply text-xs text-foreground/60; }
+.pill--green { @apply border-transparent bg-accent/20; }
+.pill--blue  { @apply border-foreground/15 bg-surface/20; }
+.pill--rose  { @apply border-foreground/15 bg-background/25; }
+
+/* Modern top navbar */
+.nav-modern {
+  @apply sticky top-[env(safe-area-inset-top)] z-50;
+}
+.nav-modern .shell {
+  @apply mx-auto max-w-7xl rounded-2xl border border-foreground/15 bg-white/95
+         backdrop-blur px-4 sm:px-6 py-2.5 shadow;
+}
+.nav-modern .bar {
+  @apply flex items-center gap-3;
+}
+.nav-modern .brand {
+  @apply flex items-center gap-2 font-semibold text-foreground;
+}
+.nav-modern .rail {
+  @apply mx-auto hidden gap-1 sm:flex;
+}
+.nav-modern .rail a {
+  @apply relative rounded-lg px-3 py-1.5 text-sm text-foreground/80 hover:bg-accent/10;
+}
+.nav-modern .rail a[data-active="true"]::after{
+  content:""; @apply absolute left-2 right-2 -bottom-[6px] h-[2px] bg-accent rounded-full;
+}
+.nav-modern .actions {
+  @apply ml-auto flex items-center gap-2;
+}
+.nav-modern .btn {
+  @apply rounded-xl border border-foreground/15 bg-white px-3 py-1.5 text-sm font-medium hover:bg-accent/10;
+}
+.nav-modern .cta {
+  @apply rounded-xl bg-accent px-3 py-1.5 text-sm font-semibold text-foreground hover:opacity-90;
+}

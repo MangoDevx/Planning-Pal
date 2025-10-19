@@ -1,13 +1,10 @@
-"use client";
-
-import { LogOut, Home, CalendarDays, PlusSquare, Share2 } from "lucide-react";
+import { Calendar, Clock, Home, LogOut, NotebookPen, PlusCircle, Settings, Share2 } from "lucide-react";
 import Link from "next/link";
 import DashboardCard from "@/app/components/DashboardCard";
-import { logout } from "@/lib/api";
-import { useAuthUser } from "@/app/hooks/useAuthUser";
 import Navbar from "@/app/components/Navbar";
+import { useAuthUser } from "@/app/hooks/useAuthUser";
 
-export default function DashboardPage() {
+export default function Dashboard() {
     const user = useAuthUser();
 
     // loading
@@ -37,110 +34,90 @@ export default function DashboardPage() {
     }
 
     return (
-        <main className="site-container-wide py-6 min-h-screen">
-            <div className="grid grid-cols-12 gap-5 lg:gap-6 auto-rows-[minmax(220px,auto)] lg:auto-rows-[minmax(260px,auto)]">
-
-                {/* Sidebar */}
-                <aside className="col-span-12 md:col-span-3 xl:col-span-2">
-                    <div className="sticky top-6 h-[calc(100vh-3rem)] rounded-2xl border border-foreground/15 bg-white p-4 shadow flex flex-col">
-                        <h2 className="mb-3 text-sm font-semibold text-header">My Panel</h2>
-                        <nav className="space-y-1.5 text-sm">
-                            <Link href="/" className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-accent/10">
-                                <Home className="h-4 w-4" /> Home
-                            </Link>
-                            <Link href="/calendars" className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-accent/10">
-                                <CalendarDays className="h-4 w-4" /> Calendars
-                            </Link>
-                            <Link href="/calendars/new" className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-accent/10">
-                                <PlusSquare className="h-4 w-4" /> New calendar
-                            </Link>
-                            <Link href="/sessions" className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-accent/10">
-                                <Share2 className="h-4 w-4" /> Session codes
-                            </Link>
-                        </nav>
-
-                        <div className="mt-auto pt-4">
-                            <form action="/api/auth/logout" method="post">
-                                <button className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent/20 px-3 py-2 text-sm font-medium hover:bg-accent/30" onClick={() => logout()}>
-                                    <LogOut className="h-4 w-4" /> Logout
-                                </button>
-                            </form>
-                        </div>
+        <main className="mx-auto max-w-[1400px] px-4 sm:px-6 py-4 min-h-[92vh]">
+            <div className="grid grid-cols-[240px_1fr] gap-5">
+                {/* Side nav */}
+                <aside className="rounded-2xl border border-foreground/15 bg-white/95 p-3">
+                    <div className="px-2 pb-2 text-sm font-semibold text-foreground/80">My Panel</div>
+                    <nav className="grid gap-2">
+                        <Link href="/" className="dash-side-btn"><Home />Home</Link>
+                        <Link href="/calendars" className="dash-side-btn"><Calendar />Calendars</Link>
+                        <Link href="/calendars/new" className="dash-side-btn"><PlusCircle />New calendar</Link>
+                        <Link href="/sessions" className="dash-side-btn"><Share2 />Session codes</Link>
+                    </nav>
+                    <div className="mt-auto pt-4">
+                        <Link href="/logout" className="dash-side-btn text-green-900"><LogOut />Logout</Link>
                     </div>
                 </aside>
 
-                {/* Main content */}
-                <section className="col-span-12 md:col-span-9 xl:col-span-10 grid grid-cols-12 gap-5 lg:gap-6 auto-rows-[minmax(220px,auto)] lg:auto-rows-[minmax(260px,auto)]">
-
-                    <DashboardCard className="col-span-12 h-24" dense>
-                        <div className="flex h-full items-center gap-4">
-                            <div className="h-12 w-12 rounded-full bg-foreground/15" />
-                            <div>
-                                <div className="text-lg font-semibold text-header">Hi, <span className="align-middle">{user.name}</span></div>
-                                <div className="text-xs text-foreground/70">Welcome back</div>
-                            </div>
+                {/* Main */}
+                <div className="grid grid-rows-[auto_1fr] gap-5">
+                    {/* Hello (slim) */}
+                    <section className="dashboard-hello">
+                        <div className="avatar">👤</div>
+                        <div>
+                            <div className="name">Hi, {user.name}</div>
+                            <div className="sub">Welcome back</div>
                         </div>
-                    </DashboardCard>
+                    </section>
 
-                    <DashboardCard title="Today" className="col-span-12 md:col-span-6 xl:col-span-4 h-full">
-                        {/* placeholders */}
-                        <ul className="space-y-2 text-sm">
-                            <li className="flex items-center justify-between rounded-lg border border-foreground/10 px-3 py-2">
-                                <span>Business meeting</span><span className="text-foreground/70">08:30 AM</span>
-                            </li>
-                            <li className="flex items-center justify-between rounded-lg border border-foreground/10 px-3 py-2">
-                                <span>Shop for dinner</span><span className="text-foreground/70">11:00 AM</span>
-                            </li>
-                            <li className="flex items-center justify-between rounded-lg border border-foreground/10 px-3 py-2">
-                                <span>TV: new episode</span><span className="text-foreground/70">10:30 PM</span>
-                            </li>
-                        </ul>
-                    </DashboardCard>
+                    {/* Grid */}
+                    <div className="grid grid-cols-12 gap-5">
+                        {/* Today */}
+                        <DashboardCard title="Today" className="col-span-5">
+                            <ul className="grid gap-2">
+                                <li className="pill pill--green">
+                                    <span>Business meeting</span><span className="pill-time"><Clock className="inline h-3 w-3 mr-1" />08:30 AM</span>
+                                </li>
+                                <li className="pill pill--blue">
+                                    <span>Shop for dinner</span><span className="pill-time">11:00 AM</span>
+                                </li>
+                                <li className="pill pill--rose">
+                                    <span>TV: new episode</span><span className="pill-time">10:30 PM</span>
+                                </li>
+                            </ul>
+                        </DashboardCard>
 
-                    <DashboardCard title="Calendar" className="col-span-12 md:col-span-6 xl:col-span-4 h-full">
-                        <div className="grid h-full place-items-center rounded-xl border border-foreground/10 text-foreground/60">
-                            Mini calendar (TBD)
-                        </div>
-                    </DashboardCard>
+                        {/* Calendar mini */}
+                        <DashboardCard title="Calendar" className="col-span-4">
+                            <div className="grid h-40 place-items-center text-foreground/60">Mini calendar (TBD)</div>
+                        </DashboardCard>
 
-                    <DashboardCard title="Information" className="col-span-12 md:col-span-12 xl:col-span-4 h-full">
-                        <ul className="divide-y divide-foreground/10 text-sm">
-                            <li className="flex items-center justify-between py-2"><span>Active events</span><b>128</b></li>
-                            <li className="flex items-center justify-between py-2"><span>Completed events</span><b>57</b></li>
-                            <li className="flex items-center justify-between py-2"><span>Time to next event</span><b>3h 12m</b></li>
-                            <li className="flex items-center justify-between py-2"><span>Important events</span><b>12</b></li>
-                        </ul>
-                    </DashboardCard>
+                        {/* Info */}
+                        <DashboardCard title="Information" className="col-span-3">
+                            <dl className="grid gap-2 text-sm">
+                                <div className="flex items-center justify-between"><dt>Active events</dt><dd className="font-semibold">128</dd></div>
+                                <div className="flex items-center justify-between"><dt>Completed events</dt><dd className="font-semibold">57</dd></div>
+                                <div className="flex items-center justify-between"><dt>Time to next event</dt><dd className="font-semibold">3h 12m</dd></div>
+                                <div className="flex items-center justify-between"><dt>Important events</dt><dd className="font-semibold">12</dd></div>
+                            </dl>
+                        </DashboardCard>
 
-                    <DashboardCard title="Notes" className="col-span-12 md:col-span-6 xl:col-span-4 h-full">
-                        <ul className="space-y-2 text-sm">
-                            <li className="rounded-lg border border-foreground/10 px-3 py-2">Call a creative agency</li>
-                            <li className="rounded-lg border border-foreground/10 px-3 py-2">Buy a book</li>
-                        </ul>
-                    </DashboardCard>
+                        {/* Notes */}
+                        <DashboardCard title="Notes" className="col-span-5">
+                            <ul className="grid gap-2">
+                                <li className="pill pill--blue">Call a creative agency</li>
+                                <li className="pill pill--green">Buy a book</li>
+                            </ul>
+                        </DashboardCard>
 
-                    <DashboardCard title="Important events" className="col-span-12 md:col-span-6 xl:col-span-4 h-full">
-                        <ul className="space-y-2 text-sm">
-                            <li className="flex items-center justify-between rounded-lg border border-foreground/10 px-3 py-2">
-                                <span>Business meeting</span><span className="text-foreground/70">2:30 PM</span>
-                            </li>
-                            <li className="flex items-center justify-between rounded-lg border border-foreground/10 px-3 py-2">
-                                <span>Release review</span><span className="text-foreground/70">09:00 AM</span>
-                            </li>
-                        </ul>
-                    </DashboardCard>
+                        {/* Important */}
+                        <DashboardCard title="Important events" className="col-span-4">
+                            <ul className="grid gap-2">
+                                <li className="pill pill--green">Business meeting<span className="pill-time">2:30 PM</span></li>
+                                <li className="pill pill--blue">Release review<span className="pill-time">09:00 AM</span></li>
+                            </ul>
+                        </DashboardCard>
 
-                    <DashboardCard title="Upcoming events" className="col-span-12 md:col-span-12 xl:col-span-4 h-full">
-                        <ul className="space-y-2 text-sm">
-                            <li className="flex items-center justify-between rounded-lg border border-foreground/10 px-3 py-2">
-                                <span>Standup</span><span className="text-foreground/70">Today 10:00 AM</span>
-                            </li>
-                            <li className="flex items-center justify-between rounded-lg border border-foreground/10 px-3 py-2">
-                                <span>Prototype review</span><span className="text-foreground/70">Today 3:30 PM</span>
-                            </li>
-                        </ul>
-                    </DashboardCard>
-                </section>
+                        {/* Upcoming */}
+                        <DashboardCard title="Upcoming events" className="col-span-3">
+                            <ul className="grid gap-2">
+                                <li className="pill pill--blue">Standup<span className="pill-time">Today 10:00 AM</span></li>
+                                <li className="pill pill--rose">Prototype review<span className="pill-time">Today 3:30 PM</span></li>
+                            </ul>
+                        </DashboardCard>
+                    </div>
+                </div>
             </div>
         </main>
     );
