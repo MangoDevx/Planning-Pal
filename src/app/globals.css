@@ -88,6 +88,14 @@
     transition: left .3s cubic-bezier(.2, .8, .2, 1), width .3s cubic-bezier(.2, .8, .2, 1);
   }
 
+  .nav-menu {
+    @apply rounded-xl border shadow-xl text-foreground;
+    background: color-mix(in oklch, white 80%, transparent);
+    border-color: color-mix(in oklch, white 35%, transparent);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .28);
+    backdrop-filter: blur(22px);
+  }
+
   /* Chips */
   .glass-pill {
     @apply inline-flex items-center rounded-full px-3 py-1 ring-1;

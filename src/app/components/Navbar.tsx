@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Settings, LogOut } from "lucide-react";
+import { Settings, LogOut, Menu, X } from "lucide-react";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
 import { logout } from "@/lib/api";
 
@@ -33,9 +33,12 @@ export default function Navbar() {
 
   const [solid, setSolid] = useState(false);
   const [active, setActive] = useState<ItemId>("home");
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const barRef = useRef<HTMLSpanElement>(null);
   const centerRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
 
   const moveRail = (id: ItemId) => {
     const host = centerRef.current;
@@ -101,10 +104,39 @@ export default function Navbar() {
     return () => ro.disconnect();
   }, [active]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onDocumentClick = (event: MouseEvent) => {
+      const menuHost = mobileMenuRef.current;
+      const toggle = mobileToggleRef.current;
+      if (!menuHost || !toggle) return;
+      const target = event.target as Node;
+      if (!menuHost.contains(target) && !toggle.contains(target)) {
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocumentClick);
+    return () => document.removeEventListener("mousedown", onDocumentClick);
+  }, [mobileOpen]);
+
+  const onLogout = () => {
+    logout();
+    setMobileOpen(false);
+  };
+
+  const mobileMenuItems = user
+    ? [
+      { id: "home", label: "Home", href: "/" },
+      { id: "dashboard", label: "Dashboard", href: "/dashboard" },
+      { id: "settings", label: "Settings", href: "/account/details" },
+      { id: "logout", label: "Logout", href: "" },
+    ]
+    : [];
+
   return (
     <header className={`nav-shell ${solid ? "nav-solid" : "nav-glass"} mx-auto w-[min(1200px,96%)] rounded-2xl`}>
       {/* fixed height row, 3 columns: left brand, center links, right actions */}
-      <nav className="grid grid-cols-[auto_1fr_auto] items-center h-16 px-3">
+      <nav className="relative flex items-center justify-between h-16 px-3">
         {/* Left brand */}
         <Link href="/" className="flex items-center gap-3">
           <Image src="/assets/logo.svg" alt="Planning Pal" width={36} height={36} priority />
@@ -128,13 +160,13 @@ export default function Navbar() {
         </div>
 
         {/* Right actions */}
-        <div className="flex items-center gap-2">
+        <div className="hidden md:flex items-center gap-2">
           {right.map(r =>
             r.id === "logout" ? (
               <button
                 key="logout"
                 type="button"
-                onClick={logout}
+                onClick={onLogout}
                 className={`${solid ? "nav-pill-solid bg-accent/10 hover:bg-white/20" : "nav-pill bg-white/10 hover:bg-white/20"} leading-none`}
               >
                 <span className="inline-flex items-center gap-1">
@@ -146,6 +178,62 @@ export default function Navbar() {
                 {"icon" in r ? <span className="inline-flex items-center gap-1"><Settings className="h-4 w-4" /> {r.label}</span> : r.label}
               </Link>
             )
+          )}
+        </div>
+
+        {/* Mobile actions */}
+        <div className="flex md:hidden items-center gap-2">
+          {user ? (
+            <div className="relative">
+              <button
+                ref={mobileToggleRef}
+                type="button"
+                aria-expanded={mobileOpen}
+                aria-controls="nav-mobile-menu"
+                onClick={() => setMobileOpen(v => !v)}
+                className={`${solid ? "nav-pill-solid" : "nav-pill"} inline-flex items-center gap-2`}
+              >
+                {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                Menu
+              </button>
+              {mobileOpen && (
+                <div
+                  ref={mobileMenuRef}
+                  id="nav-mobile-menu"
+                  className="absolute right-0 z-50 mt-2 w-48 nav-menu p-2"
+                >
+                  {mobileMenuItems.map(item =>
+                    item.id === "logout" ? (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={onLogout}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-white/30"
+                      >
+                        <span>Logout</span>
+                        <LogOut className="h-4 w-4" />
+                      </button>
+                    ) : (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-foreground hover:bg-white/30"
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        <span>{item.label}</span>
+                      </Link>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className={`${solid ? "nav-pill-solid" : "nav-pill"} inline-flex items-center gap-2`}
+            >
+              Login
+            </Link>
           )}
         </div>
       </nav>

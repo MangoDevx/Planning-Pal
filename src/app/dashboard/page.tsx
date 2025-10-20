@@ -204,12 +204,17 @@ export default function Dashboard() {
                             title="Calendar"
                             className="md:col-span-2 md:row-span-1 card-float"
                             cardClass="glass glass-border text-white/90 flex flex-col min-h-0 h-full"
-                            bodyClassName="min-h-0 flex-1 flex"
+                            bodyClassName="min-h-0 flex-1 flex w-full"
                         >
-                            <div className="min-h-0 flex-1">
-                                <DashboardCalendar seed={seed} />
+                            {/* Mobile: fixed height. Desktop: auto-fill. */}
+                            <div className="min-h-0 h-[420px] sm:h-[500px] md:h-auto md:flex-1 w-full">
+                                <DashboardCalendar
+                                    compact
+                                    seed={seed}
+                                />
                             </div>
                         </DashboardCard>
+
 
                         {/* Notes */}
                         <DashboardCard title="Notes" className="md:col-span-1 md:row-span-1 card-float" cardClass="glass glass-border text-white/90">
