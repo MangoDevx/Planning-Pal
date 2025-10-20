@@ -27,7 +27,7 @@ export default function Navbar() {
   const right = user
     ? [
       { id: "settings", label: "Settings", href: "/account/details", icon: <Settings className="h-4 w-4" /> },
-      { id: "logout", label: "Logout", href: "", icon: <LogOut className="h-4 w-4" /> },
+      { id: "logout", label: "Logout", href: "" },
     ]
     : [{ id: "login", label: "Login", href: "/login" }];
 
@@ -47,7 +47,6 @@ export default function Navbar() {
     rail.style.left = `${el.offsetLeft}px`;
   };
 
-  // Solid header toggle
   useEffect(() => {
     const hero = document.getElementById("hero");
     const onScroll = () => {
@@ -55,7 +54,7 @@ export default function Navbar() {
         setSolid(false);
         return;
       }
-      const threshold = hero.offsetHeight - 80; // 80 = navbar height
+      const threshold = hero.offsetHeight - 80;
       setSolid(window.scrollY > threshold);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -63,26 +62,18 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Section detection by viewport midpoint (more reliable than IO here)
   useEffect(() => {
+    const headerH = 84;
     let raf = 0;
-    const hero = () => document.getElementById("hero");
-    const features = () => document.getElementById("features");
-    const headerH = 84; // nav height
 
     const compute = () => {
-      // dashboard route wins
       if (pathname.startsWith("/dashboard")) {
         setActive("dash");
         return;
       }
       const mid = headerH + window.innerHeight / 2;
-      const h = hero()?.getBoundingClientRect();
-      const f = features()?.getBoundingClientRect();
-
-      // rect.top is relative to viewport; check where the midpoint lies
-      const inFeatures =
-        f && mid >= f.top && mid <= (f.top + (f.height ?? 0));
+      const f = document.getElementById("features")?.getBoundingClientRect();
+      const inFeatures = f && mid >= f.top && mid <= (f.top + (f.height ?? 0));
       setActive(inFeatures ? "features" : "home");
     };
 
@@ -95,7 +86,6 @@ export default function Navbar() {
     window.addEventListener("resize", onScrollOrResize);
     window.addEventListener("hashchange", onScrollOrResize);
     compute();
-
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScrollOrResize);
@@ -104,7 +94,6 @@ export default function Navbar() {
     };
   }, [pathname]);
 
-  // Reposition rail when active/layout changes
   useEffect(() => {
     const ro = new ResizeObserver(() => moveRail(active));
     if (centerRef.current) ro.observe(centerRef.current);
@@ -113,21 +102,24 @@ export default function Navbar() {
   }, [active]);
 
   return (
-    <header className={`nav-shell ${solid ? "nav-solid" : "nav-glass"} mx-auto w-[min(1100px,92%)] rounded-2xl`}>
-      <nav className="relative flex items-center justify-between px-3 py-2">
-        <Link href="/" className="flex items-center gap-2 pl-1">
-          <Image src="/assets/logo.svg" alt="Planning Pal" width={50} height={50} />
-          <span className="font-semibold text-lg text-accent">Planning Pal</span>
+    <header className={`nav-shell ${solid ? "nav-solid" : "nav-glass"} mx-auto w-[min(1200px,96%)] rounded-2xl`}>
+      {/* fixed height row, 3 columns: left brand, center links, right actions */}
+      <nav className="grid grid-cols-[auto_1fr_auto] items-center h-16 px-3">
+        {/* Left brand */}
+        <Link href="/" className="flex items-center gap-3">
+          <Image src="/assets/logo.svg" alt="Planning Pal" width={36} height={36} priority />
+          <span className="font-semibold text-[18px] leading-none text-accent">Planning Pal</span>
         </Link>
 
-        <div ref={centerRef} className="relative hidden md:flex items-end gap-2">
+        {/* Center links with rail */}
+        <div ref={centerRef} className="relative hidden md:flex items-center gap-4 ml-6">
           {items.map(it => (
             <Link
               key={it.id}
               href={it.href}
               data-nav={it.id}
-              className={`${solid ? "nav-pill-solid" : "nav-pill"}`}
-              onClick={() => setActive(it.id)} // immediate feedback when clicking
+              className={`${solid ? "nav-pill-solid" : "nav-pill"} leading-none`}
+              onClick={() => setActive(it.id)}
             >
               {it.label}
             </Link>
@@ -135,26 +127,23 @@ export default function Navbar() {
           <span ref={barRef} className="nav-rail" aria-hidden />
         </div>
 
-        <div className="flex items-center gap-2 pr-1">
+        {/* Right actions */}
+        <div className="flex items-center gap-2">
           {right.map(r =>
             r.id === "logout" ? (
               <button
                 key="logout"
                 type="button"
                 onClick={logout}
-                className={`${solid ? "nav-pill-solid bg-accent/10 hover:bg-white/20" : "nav-pill bg-white/10 hover:bg-white/20"}`}
+                className={`${solid ? "nav-pill-solid bg-accent/10 hover:bg-white/20" : "nav-pill bg-white/10 hover:bg-white/20"} leading-none`}
               >
                 <span className="inline-flex items-center gap-1">
                   <LogOut className="h-4 w-4" /> Logout
                 </span>
               </button>
             ) : (
-              <Link
-                key={r.id}
-                href={r.href}
-                className={`${solid ? "nav-pill-solid" : "nav-pill"}`}
-              >
-                {"icon" in r ? <span className="inline-flex items-center gap-1">{r.icon}{r.label}</span> : r.label}
+              <Link key={r.id} href={r.href} className={`${solid ? "nav-pill-solid" : "nav-pill"} leading-none`}>
+                {"icon" in r ? <span className="inline-flex items-center gap-1"><Settings className="h-4 w-4" /> {r.label}</span> : r.label}
               </Link>
             )
           )}
