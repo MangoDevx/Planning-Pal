@@ -1,0 +1,124 @@
+export type Tone = "indigo" | "emerald" | "rose";
+
+export type CalendarTask = {
+  id: string;
+  title: string;
+  start: Date;
+  end?: Date;
+  tone?: Tone;
+  color?: string;
+  label?: string;
+  calendarId?: string;
+  description?: string;
+  optional?: boolean;
+  weight?: number;
+  lastUpdatedBy?: string;
+  lastUpdatedAt?: Date;
+  important?: boolean;
+};
+
+export type CalendarTaskDto = {
+  Name: string;
+  Time: string;
+  Offset?: string | null;
+  Label?: string | null;
+  Color?: string | null;
+  Optional?: boolean | null;
+  Weight?: number | null;
+  LastUpdatedBy?: string | null;
+  LastUpdatedAt?: string | null;
+};
+
+export type CalendarDto = {
+  Id: string;
+  Name?: string;
+  IsPriority?: boolean;
+  Tasks: CalendarTaskDto[];
+};
+
+export type CalendarsResponse = {
+  UserID: string;
+  Calendars: CalendarDto[];
+};
+
+function normalizeOffset(offset?: string | null) {
+  if (!offset) return null;
+  const trimmed = offset.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed === "Z") return "Z";
+  const sign = trimmed.startsWith("-") || trimmed.startsWith("+") ? trimmed[0] : "+";
+  const digits = trimmed.replace(/[^\d]/g, "").padStart(4, "0");
+  const hours = digits.slice(0, 2);
+  const minutes = digits.slice(2, 4);
+  return `${sign}${hours}:${minutes}`;
+}
+
+function parseDateTime(time: string, offset?: string | null) {
+  if (!time) return new Date(NaN);
+  if (offset) {
+    const normalized = normalizeOffset(offset);
+    if (normalized && !/[zZ]|([+-]\d{2}:?\d{2})$/.test(time)) {
+      return new Date(`${time}${normalized}`);
+    }
+  }
+  return new Date(time);
+}
+
+function mapColorToTone(color?: string | null): Tone | undefined {
+  if (!color) return undefined;
+  const normalized = color.toLowerCase();
+  if (normalized.includes("emerald") || normalized.includes("green")) return "emerald";
+  if (normalized.includes("rose") || normalized.includes("pink") || normalized.includes("red")) return "rose";
+  if (normalized.includes("indigo") || normalized.includes("blue")) return "indigo";
+  return undefined;
+}
+
+function offsetFromDate(date: Date) {
+  if (Number.isNaN(+date)) return null;
+  const minutes = -date.getTimezoneOffset();
+  const sign = minutes >= 0 ? "+" : "-";
+  const abs = Math.abs(minutes);
+  const hours = String(Math.floor(abs / 60)).padStart(2, "0");
+  const mins = String(abs % 60).padStart(2, "0");
+  return `${sign}${hours}:${mins}`;
+}
+
+export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string): CalendarTask {
+  const start = parseDateTime(dto.Time, dto.Offset);
+  const end = new Date(start);
+  if (!Number.isNaN(end.getTime())) {
+    end.setHours(end.getHours() + 1);
+  }
+
+  const tone = mapColorToTone(dto.Color);
+
+  return {
+    id: `${calendarId}-${dto.Name}-${start.toISOString()}`,
+    title: dto.Name,
+    start,
+    end,
+    tone,
+    color: dto.Color ?? undefined,
+    label: dto.Label ?? undefined,
+    calendarId,
+    optional: dto.Optional ?? undefined,
+    weight: dto.Weight ?? undefined,
+    lastUpdatedBy: dto.LastUpdatedBy ?? undefined,
+    lastUpdatedAt: dto.LastUpdatedAt ? new Date(dto.LastUpdatedAt) : undefined,
+    important: dto.Weight ? dto.Weight >= 0.7 : undefined,
+  };
+}
+
+export function calendarTaskToDto(task: CalendarTask): CalendarTaskDto {
+  return {
+    Name: task.title,
+    Time: task.start.toISOString(),
+    Offset: offsetFromDate(task.start),
+    Label: task.label ?? task.description ?? null,
+    Color: task.tone ?? task.color ?? null,
+    Optional: task.optional ?? null,
+    Weight: task.weight ?? null,
+    LastUpdatedBy: task.lastUpdatedBy ?? null,
+    LastUpdatedAt: task.lastUpdatedAt ? task.lastUpdatedAt.toISOString() : null,
+  };
+}

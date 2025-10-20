@@ -1,4 +1,4 @@
-import { CalEvent } from "@/lib/hooks/useCalendarData";
+import { CalendarTask } from "@/lib/types/calendar";
 
 export function startOfWeek(d: Date) {
   const s = new Date(d);
@@ -16,7 +16,7 @@ export function dayIndexFromDate(target: Date, weekStart: Date) {
   return 7 * weekOffset + dow;
 }
 
-export function deriveToday(events: CalEvent[], now = new Date()) {
+export function deriveToday(events: CalendarTask[], now = new Date()) {
   const y = now.getFullYear(),
     m = now.getMonth(),
     d = now.getDate();
@@ -31,7 +31,7 @@ export function deriveToday(events: CalEvent[], now = new Date()) {
 }
 
 export function deriveUpcoming(
-  events: CalEvent[],
+  events: CalendarTask[],
   now = new Date(),
   limit = 3
 ) {
@@ -41,6 +41,6 @@ export function deriveUpcoming(
     .slice(0, limit);
 }
 
-export function deriveImportant(events: CalEvent[], limit = 3) {
+export function deriveImportant(events: CalendarTask[], limit = 3) {
   return events.filter((e) => e.important).slice(0, limit);
 }

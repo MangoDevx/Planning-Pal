@@ -1,0 +1,324 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save } from "lucide-react";
+import Navbar from "@/app/components/Navbar";
+import MonthlyCalendar from "@/app/components/MonthlyCalendar";
+import CalendarTaskModal, { CalendarTaskFormValues } from "@/app/components/CalendarTaskModal";
+import { useAuthUser } from "@/lib/hooks/useAuthUser";
+import { useCalendars } from "@/lib/hooks/useCalendars";
+import { saveCalendar } from "@/lib/api/calendars";
+import { CalendarTask, taskDtoToCalendarTask } from "@/lib/types/calendar";
+import SideRail from "@/app/components/SideRail";
+
+/* --- Mobile side-rail substitute (same pattern as dashboard) --- */
+function MobileTools() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="md:hidden sticky top-[76px] z-40 mx-auto w-[min(1500px,96%)]">
+      <div className="glass glass-border rounded-2xl px-3 py-2 flex items-center justify-between w-full">
+        <span className="text-sm font-semibold text-white/90">Tools</span>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="inline-flex items-center gap-2 rounded-2xl px-2 py-1 ring-1 ring-white/15 bg-white/5 text-white/90"
+        >
+          <Cal className="h-4 w-4" /> Menu
+        </button>
+      </div>
+      {open && (
+        <div className="mt-2 glass glass-border divide-y divide-white/10">
+          <Link href="/" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Home className="h-4 w-4" /> Home</Link>
+          <Link href="/calendars" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Calendar className="h-4 w-4" /> Calendars</Link>
+          <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><PlusCircle className="h-4 w-4" /> New</Link>
+          <Link href="/sessions" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Share2 className="h-4 w-4" /> Sessions</Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const generateId = () =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `task-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+function combineDateAndTime(date: string, time: string) {
+  const iso = `${date}T${time}`;
+  const result = new Date(iso);
+  return result;
+}
+
+function toFormValues(task: CalendarTask): CalendarTaskFormValues {
+  const date = task.start;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return {
+    title: task.title,
+    date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+    tone: task.tone ?? "indigo",
+    label: task.label,
+    optional: task.optional,
+  };
+}
+
+function buildTaskFromForm(values: CalendarTaskFormValues, existing?: CalendarTask, calendarId?: string): CalendarTask {
+  const start = combineDateAndTime(values.date, values.time);
+  start.setSeconds(0, 0);
+  const end = new Date(start);
+  end.setHours(end.getHours() + 1);
+
+  return {
+    id: existing?.id ?? generateId(),
+    title: values.title,
+    start,
+    end,
+    tone: values.tone,
+    label: values.label,
+    optional: values.optional,
+    calendarId: existing?.calendarId ?? calendarId,
+    important: existing?.important,
+    weight: existing?.weight,
+    color: values.tone,
+  };
+}
+
+function sortByStart(a: CalendarTask, b: CalendarTask) {
+  return +a.start - +b.start;
+}
+
+/* --- Page --- */
+export default function CalendarBuilderPage() {
+  const user = useAuthUser();
+  const searchParams = useSearchParams();
+  const calendarId = searchParams.get("id") ?? undefined;
+
+  const [title, setTitle] = useState("Untitled calendar");
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [cursor, setCursor] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [tasks, setTasks] = useState<CalendarTask[]>([]);
+  const [modalState, setModalState] = useState<
+    | { mode: "create"; date: Date }
+    | { mode: "edit"; date: Date; task: CalendarTask }
+    | null
+  >(null);
+  const [loadError, setLoadError] = useState<string>();
+  const [isSaving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string>();
+  const [saveError, setSaveError] = useState<string>();
+
+  const { calendars, isLoading: isFetchingCalendar, error: fetchError } = useCalendars({
+    enabled: Boolean(calendarId),
+    calendarId,
+  });
+
+  useEffect(() => {
+    if (!calendarId) {
+      setTasks([]);
+      setLoadError(undefined);
+      return;
+    }
+    if (isFetchingCalendar) {
+      setLoadError(undefined);
+      return;
+    }
+    if (fetchError) {
+      setLoadError(fetchError);
+      return;
+    }
+    if (!calendars.length) {
+      setLoadError("Calendar not found.");
+      return;
+    }
+    const calendar = calendars[0];
+    setTitle(calendar.Name ?? "Untitled calendar");
+    const mapped = calendar.Tasks.map((dto) => taskDtoToCalendarTask(dto, calendar.Id)).sort(sortByStart);
+    setTasks(mapped);
+    setLoadError(undefined);
+    if (mapped.length) {
+      const first = mapped[0];
+      setCursor(new Date(first.start.getFullYear(), first.start.getMonth(), 1));
+    }
+  }, [calendarId, calendars, isFetchingCalendar, fetchError]);
+
+  const handleMonthChange = (next: Date) => {
+    setCursor(new Date(next.getFullYear(), next.getMonth(), 1));
+  };
+
+  const handleAddTask = (date: Date) => {
+    setModalState({ mode: "create", date });
+  };
+
+  const handleEditTask = (task: CalendarTask) => {
+    setModalState({ mode: "edit", date: task.start, task });
+  };
+
+  const handleSubmitTask = (values: CalendarTaskFormValues) => {
+    if (!modalState) return;
+    const existing = modalState.mode === "edit" ? modalState.task : undefined;
+    const newTask = buildTaskFromForm(values, existing, calendarId);
+    if (modalState.mode === "create") {
+      setTasks((prev) => [...prev, newTask].sort(sortByStart));
+    } else {
+      setTasks((prev) => prev.map((task) => (task.id === newTask.id ? newTask : task)).sort(sortByStart));
+    }
+    setSaveMessage(undefined);
+    setSaveError(undefined);
+  };
+
+  const modalInitialDate = modalState?.date ?? cursor;
+  const modalInitialTask = modalState && modalState.mode === "edit" ? toFormValues(modalState.task) : undefined;
+
+  const handleDeleteTask = () => {
+    if (!modalState || modalState.mode !== "edit") return;
+    const targetId = modalState.task.id;
+    setTasks((prev) => prev.filter((task) => task.id !== targetId));
+    setSaveMessage(undefined);
+    setSaveError(undefined);
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveMessage(undefined);
+    setSaveError(undefined);
+    try {
+      await saveCalendar({
+        id: calendarId,
+        name: title.trim() || "Untitled calendar",
+        tasks,
+      });
+      setSaveMessage("Calendar saved");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const visibleTasks = useMemo(() => tasks.filter((task) => {
+    return (
+      task.start.getFullYear() === cursor.getFullYear() &&
+      task.start.getMonth() === cursor.getMonth()
+    );
+  }), [tasks, cursor]);
+
+  const modalOpen = Boolean(modalState);
+
+  // loading state remains
+  if (user === undefined) {
+    return (
+      <main className="landing-dark min-h-svh">
+        <div className="pt-3"><Navbar /></div>
+        <section className="site-container py-10">
+          <div className="glass glass-border rounded-2xl p-6 max-w-md">
+            <div className="h-6 w-40 bg-white/15 rounded animate-pulse mb-3" />
+            <div className="space-y-2">
+              <div className="h-4 bg-white/10 rounded animate-pulse w-5/6" />
+              <div className="h-4 bg-white/10 rounded animate-pulse w-2/3" />
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (!user) {
+    if (typeof window !== "undefined") window.location.href = "/login";
+    return null;
+  }
+
+  return (
+    <main className="landing-dark min-h-svh">
+      <div className="pt-3"><Navbar /></div>
+      <MobileTools />
+
+      <section className="mx-auto w-[min(1500px,96%)] pt-4 pb-6">
+        <div className="grid gap-4 md:grid-cols-[260px_1fr] items-stretch min-h-[calc(100svh-140px)]">
+          <SideRail />
+
+          <div className="min-h-0 flex flex-col gap-4">
+            <div className="flex items-center gap-3 mt-1">
+              {!editingTitle ? (
+                <button
+                  className="text-xl font-semibold text-subheader inline-flex items-center gap-2 hover:opacity-90"
+                  onClick={() => setEditingTitle(true)}
+                  aria-label="Edit title"
+                >
+                  <Pencil className="h-4 w-4 opacity-70" />
+                  {title}
+                </button>
+              ) : (
+                <input
+                  autoFocus
+                  className="text-xl font-semibold text-subheader bg-transparent border-b border-white/20 outline-none"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  onBlur={() => setEditingTitle(false)}
+                  onKeyDown={(e) => e.key === "Enter" && setEditingTitle(false)}
+                />
+              )}
+            </div>
+
+            <div className="glass glass-border flex flex-col divide-y divide-white/10 overflow-hidden rounded-2xl flex-1">
+              <div className="px-4 py-3 flex items-center gap-4 text-sm">
+                <button className="text-white/90 hover:text-white">File</button>
+                <button className="text-white/90 hover:text-white">Edit</button>
+                <div className="ml-auto flex items-center gap-2">
+                  {saveMessage && <span className="text-xs text-emerald-300/80">{saveMessage}</span>}
+                  {saveError && <span className="text-xs text-rose-300/80">{saveError}</span>}
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={isSaving}
+                    className="inline-flex items-center gap-2 rounded-2xl bg-accent px-3 py-1.5 text-xs text-black hover:bg-accent/90 disabled:opacity-70"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {isSaving ? "Saving…" : "Save calendar"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 min-h-0 flex flex-col flex-1">
+                <MonthlyCalendar
+                  variant="workspace"
+                  monthCursor={cursor}
+                  onMonthChange={handleMonthChange}
+                  tasks={visibleTasks}
+                  isLoading={isFetchingCalendar}
+                  allowTaskActions
+                  onAddTask={handleAddTask}
+                  onEditTask={handleEditTask}
+                />
+                {loadError && (
+                  <p className="mt-3 text-xs text-rose-300/80">{loadError}</p>
+                )}
+              </div>
+
+              <div className="px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <button className="rounded-2xl px-4 py-2 text-sm text-white/90 ring-1 ring-white/20 bg-white/10">Calendar</button>
+                  <button className="rounded-2xl px-4 py-2 text-sm text-white/60 hover:text-white/90">Visual builder</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <CalendarTaskModal
+        open={modalOpen}
+        mode={modalState?.mode ?? "create"}
+        initialDate={modalInitialDate}
+        task={modalInitialTask}
+        onClose={() => setModalState(null)}
+        onSubmit={handleSubmitTask}
+        onDelete={modalState?.mode === "edit" ? handleDeleteTask : undefined}
+      />
+    </main>
+  );
+}
