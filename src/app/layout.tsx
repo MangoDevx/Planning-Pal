@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     siteName: "Planning Pal",
     images: [
       {
-        url: "https://planning.keithrm.com/assets/logo.svg",
+        url: "https://planning.keithrm.com/assets/logo.png",
         width: 1200,
         height: 630,
         alt: "Planning Pal logo banner",
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Planning Pal | Your schedule planning pal",
     description: "Stay organized and take control of your time with Planning Pal your smart calendar companion",
-    images: ["https://planning.keithrm.com/assets/logo.svg"],
+    images: ["https://planning.keithrm.com/assets/logo.png"],
   },
 };
 
