@@ -1,4 +1,5 @@
 "use client";
+import { useMemo } from "react";
 import { ArrowBigLeft, ArrowBigRight, Calendar as CalIcon } from "lucide-react";
 
 type Tone = "indigo" | "emerald" | "rose";
@@ -43,6 +44,14 @@ export default function DashboardCalendar({ seed = [] as SeedItem[] }: { seed?: 
                 ? "from-rose-100/10 to-rose-300/10 text-rose-300 ring-rose-300/30"
                 : "from-indigo-100/10 to-indigo-300/10 text-indigo-300 ring-indigo-300/30";
 
+    const seedMap = useMemo(() => {
+        const map = new Map<number, SeedItem>();
+        for (const item of seed) {
+            if (!map.has(item.dayIndex)) map.set(item.dayIndex, item);
+        }
+        return map;
+    }, [seed]);
+
     return (
         <div className="h-full w-full flex flex-col">
             {/* header */}
@@ -86,7 +95,7 @@ export default function DashboardCalendar({ seed = [] as SeedItem[] }: { seed?: 
                     const inMonth = d.getMonth() === monthStart.getMonth();
                     const isToday = i === todayIndex;
 
-                    const entry = seed.find((s) => s.dayIndex === i);
+                    const entry = seedMap.get(i);
 
                     return (
                         <div

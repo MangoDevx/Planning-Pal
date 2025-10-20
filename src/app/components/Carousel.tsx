@@ -1,28 +1,43 @@
 "use client";
-import { useEffect, useState } from "react";
+import {
+  Children,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 interface Props {
   autoPlayMs?: number;
-  children: React.ReactNode | React.ReactNode[];
+  children: ReactNode | ReactNode[];
 }
 
 export default function Carousel({ autoPlayMs = 4000, children }: Props) {
-  const slides = (
-    Array.isArray(children) ? children : [children]
-  ) as React.ReactNode[];
+  const slides = useMemo(() => Children.toArray(children) as ReactNode[], [children]);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = slides.length;
 
-  const next = () => setIndex((i) => (i + 1) % count);
-  const prev = () => setIndex((i) => (i - 1 + count) % count);
-  const goTo = (i: number) => setIndex(i);
+  const next = () => {
+    if (count === 0) return;
+    setIndex((i) => (i + 1) % count);
+  };
+  const prev = () => {
+    if (count === 0) return;
+    setIndex((i) => (i - 1 + count) % count);
+  };
+  const goTo = (i: number) => {
+    if (count === 0) return;
+    setIndex(((i % count) + count) % count);
+  };
 
   useEffect(() => {
     if (paused || count <= 1) return;
-    const id = setInterval(next, autoPlayMs);
+    const id = setInterval(() => {
+      setIndex((i) => (i + 1) % count);
+    }, autoPlayMs);
     return () => clearInterval(id);
-  }, [index, autoPlayMs, count, paused]);
+  }, [autoPlayMs, count, paused]);
 
   return (
     <div
@@ -63,8 +78,9 @@ export default function Carousel({ autoPlayMs = 4000, children }: Props) {
                 key={i}
                 aria-label={`Go to slide ${i + 1}`}
                 onClick={() => goTo(i)}
-                className={`h-2.5 w-2.5 rounded-full ring-1 ring-slate-300 transition ${i === index ? "bg-surface" : "bg-white/90 hover:bg-white"
-                  }`}
+                className={`h-2.5 w-2.5 rounded-full ring-1 ring-slate-300 transition ${
+                  i === index ? "bg-surface" : "bg-white/90 hover:bg-white"
+                }`}
               />
             ))}
           </div>
