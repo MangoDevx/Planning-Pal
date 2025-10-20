@@ -17,7 +17,7 @@ builder.WebHost.ConfigureKestrel(o =>
     }
     else
     {
-        o.Listen(IPAddress.Any, 5055);
+        o.Listen(IPAddress.Loopback, 5055);
     }
 });
 
@@ -81,6 +81,7 @@ builder.Services.AddAuthentication(opts =>
 builder.Services.AddControllers();
 
 var app = builder.Build();
+app.MapGet("/api/health", () => "Online");
 
 app.UseForwardedHeaders(new ForwardedHeadersOptions
 {
