@@ -1,6 +1,5 @@
 // app/layout.tsx
 import type { Metadata } from "next";
-import Template from "./template";
 import "./globals.css";
 
 export const metadata: Metadata = {
