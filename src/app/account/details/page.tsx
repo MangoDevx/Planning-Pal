@@ -3,7 +3,7 @@
 import Navbar from "@/app/components/Navbar";
 import Image from "next/image";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
-import { logout } from "@/lib/api";
+import { logout } from "@/lib/api/auth";
 import Link from "next/link";
 
 export default function AccountDetails() {

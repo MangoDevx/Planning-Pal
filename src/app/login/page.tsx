@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import Navbar from "../components/Navbar";
-import { beginLogin } from "../../lib/api";
+import { beginLogin } from "@/lib/api/auth";
 
 export default function LoginPage() {
   return (

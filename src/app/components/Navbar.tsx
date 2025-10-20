@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Settings, LogOut, Menu, X } from "lucide-react";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
-import { logout } from "@/lib/api";
+import { logout } from "@/lib/api/auth";
 
 type ItemId = "home" | "features" | "dash";
 type Item = { id: ItemId; label: string; href: string };
@@ -63,7 +63,7 @@ export default function Navbar() {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [isHome]);
 
   useEffect(() => {
     const headerH = 84;
