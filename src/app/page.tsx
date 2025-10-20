@@ -3,12 +3,13 @@ import Carousel from "./components/Carousel";
 import CalendarSlide from "./components/CalendarSlide";
 import GraphSlide from "./components/GraphSlide";
 import { Rocket, HatGlasses, Code, ChevronDown } from "lucide-react";
+import Image from "next/image";
 
 export default function LandingPage() {
   return (
     <main>
       <Navbar />
-      
+
       {/* HERO */}
       <section id="hero" className="relative min-h-[calc(100svh-10svh)] flex items-center">
         <div className="site-container-wide grid grid-cols-1 lg:grid-cols-12 gap-10 w-full">
@@ -77,8 +78,14 @@ export default function LandingPage() {
                   Share a live calendar. Invite teammates, react, comment, and plan together.
                   Presence indicators and history keep everyone aligned.
                 </p>
-                <div className="mt-6 h-56 rounded-xl border border-white/10 bg-white/5 grid place-items-center text-white/60">
-                  mini-collab preview (TBD)
+                <div className="mt-6 relative w-full aspect-[3/2] overflow-hidden rounded-xl border border-white/10 bg-white/5">
+                  <Image
+                    src="/assets/CollaborativeCalendarDemo.png"
+                    alt="collab demo image"
+                    fill
+                    sizes="(min-width: 1024px) 40vw, 90vw"
+                    className="object-cover"
+                  />
                 </div>
               </div>
 
