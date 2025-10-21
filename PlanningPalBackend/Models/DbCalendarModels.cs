@@ -21,6 +21,8 @@ public static class DbCalendarModels
 
         public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+        public Guid? LastUpdatedBy { get; set; }
+
         public ICollection<CalendarTask> Tasks { get; set; } = new List<CalendarTask>();
 
         [ForeignKey(nameof(UserId))]
@@ -54,8 +56,7 @@ public static class DbCalendarModels
 
         public double? Weight { get; set; }
 
-        [MaxLength(120)]
-        public string? LastUpdatedBy { get; set; }
+        public Guid? LastUpdatedBy { get; set; }
 
         public DateTimeOffset? LastUpdatedAt { get; set; }
 

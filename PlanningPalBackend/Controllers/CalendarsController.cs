@@ -102,22 +102,40 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             .Where(l => labelIds.Contains(l.Id) && l.UserId == user.Id)
             .ToDictionaryAsync(l => l.Id, l => l, cancellationToken);
 
-        var id = request.Id != Guid.Empty ? request.Id : Guid.NewGuid();
+        var requestedId = request.Id != Guid.Empty ? request.Id : Guid.NewGuid();
 
-        var calendar = new DbCalendarModels.Calendar
+        var calendar = await db.Calendars
+            .Include(c => c.Tasks)
+            .SingleOrDefaultAsync(c => c.Id == requestedId && c.UserId == user.Id, cancellationToken);
+
+        var isNew = calendar is null;
+        if (calendar is null)
         {
-            Id = id,
-            UserId = user.Id,
-            Name = string.IsNullOrWhiteSpace(request.Name) ? "Untitled calendar" : request.Name.Trim(),
-            IsPriority = request.IsPriority ?? false,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow,
-        };
+            calendar = new DbCalendarModels.Calendar
+            {
+                Id = requestedId,
+                UserId = user.Id,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.Calendars.Add(calendar);
+        }
 
-        var tasks = new List<DbCalendarModels.CalendarTask>();
+        var now = DateTimeOffset.UtcNow;
+
+        calendar.Name = string.IsNullOrWhiteSpace(request.Name) ? "Untitled calendar" : request.Name.Trim();
+        var requestedPriority = request.IsPriority ?? calendar.IsPriority;
+        calendar.IsPriority = requestedPriority;
+        calendar.UpdatedAt = now;
+        calendar.LastUpdatedBy = user.Id;
+
+        var existingTasks = calendar.Tasks.ToDictionary(t => t.Id);
+        var keepers = new HashSet<Guid>();
 
         foreach (var reqTask in request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
         {
+            var taskId = reqTask.Id.HasValue && reqTask.Id.Value != Guid.Empty ? reqTask.Id.Value : Guid.NewGuid();
+            keepers.Add(taskId);
+
             var name = string.IsNullOrWhiteSpace(reqTask.Name) ? "Untitled task" : reqTask.Name.Trim();
             var labelId = reqTask.LabelId;
             DbLabelModels.Label? label = null;
@@ -140,36 +158,112 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             {
                 colorSlug = defaultColorSlug;
             }
-
-            var task = new DbCalendarModels.CalendarTask
+            if (!existingTasks.TryGetValue(taskId, out var task))
             {
-                Id = Guid.NewGuid(),
-                CalendarId = calendar.Id,
-                Name = name,
-                Time = reqTask.Time,
-                Offset = NormalizeOffset(reqTask.Offset, reqTask.Time),
-                LabelId = label?.Id,
-                LabelName = label?.Name,
-                Color = colorSlug,
-                Optional = reqTask.Optional,
-                Weight = reqTask.Weight,
-                LastUpdatedBy = reqTask.LastUpdatedBy,
-                LastUpdatedAt = reqTask.LastUpdatedAt
-            };
+                task = new DbCalendarModels.CalendarTask
+                {
+                    Id = taskId,
+                    CalendarId = calendar.Id,
+                    LastUpdatedAt = now,
+                    LastUpdatedBy = user.Id,
+                };
+                calendar.Tasks.Add(task);
+                existingTasks[taskId] = task;
+            }
 
-            tasks.Add(task);
+            task.Name = name;
+            task.Time = reqTask.Time;
+            task.Offset = NormalizeOffset(reqTask.Offset, reqTask.Time);
+            task.LabelId = label?.Id;
+            task.LabelName = label?.Name;
+            task.Color = colorSlug;
+            task.Optional = reqTask.Optional;
+            task.Weight = reqTask.Weight;
+            task.LastUpdatedBy = user.Id;
+            task.LastUpdatedAt = now;
         }
 
-        foreach (var task in tasks)
+        foreach (var task in calendar.Tasks.Where(t => !keepers.Contains(t.Id)).ToList())
         {
-            calendar.Tasks.Add(task);
+            calendar.Tasks.Remove(task);
+            db.CalendarTasks.Remove(task);
         }
 
-        db.Calendars.Add(calendar);
+        if (calendar.IsPriority)
+        {
+            await db.Calendars
+                .Where(c => c.UserId == user.Id && c.Id != calendar.Id && c.IsPriority)
+                .ExecuteUpdateAsync(updates => updates
+                    .SetProperty(c => c.IsPriority, false)
+                    .SetProperty(c => c.UpdatedAt, now)
+                    .SetProperty(c => c.LastUpdatedBy, user.Id), cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         var dto = ClientDtos.ToCalendarDto(calendar);
-        return Created($"/api/calendars/{dto.Id}", dto);
+        if (isNew)
+        {
+            return Created($"/api/calendars/{dto.Id}", dto);
+        }
+
+        return Ok(dto);
+    }
+
+    [HttpPost("priority")]
+    public async Task<ActionResult<ClientDtos.CalendarDto>> SetPriority([FromBody] ClientDtos.SetPriorityRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request is null || request.CalendarId == Guid.Empty)
+        {
+            return BadRequest("Calendar id is required.");
+        }
+
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            return Unauthorized();
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var user = await db.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var calendar = await db.Calendars
+            .Include(c => c.Tasks)
+            .SingleOrDefaultAsync(c => c.Id == request.CalendarId && c.UserId == user.Id, cancellationToken);
+
+        if (calendar is null)
+        {
+            return NotFound();
+        }
+
+        var now = DateTimeOffset.UtcNow;
+
+        if (request.IsPriority)
+        {
+            await db.Calendars
+                .Where(c => c.UserId == user.Id && c.Id != calendar.Id && c.IsPriority)
+                .ExecuteUpdateAsync(updates => updates
+                    .SetProperty(c => c.IsPriority, false)
+                    .SetProperty(c => c.UpdatedAt, now)
+                    .SetProperty(c => c.LastUpdatedBy, user.Id), cancellationToken);
+        }
+
+        calendar.IsPriority = request.IsPriority;
+        calendar.UpdatedAt = now;
+        calendar.LastUpdatedBy = user.Id;
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        var dto = ClientDtos.ToCalendarDto(calendar);
+        return Ok(dto);
     }
 
     private static string? NormalizeOffset(string? rawOffset, DateTimeOffset time)

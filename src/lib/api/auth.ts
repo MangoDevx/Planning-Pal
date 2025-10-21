@@ -38,7 +38,9 @@ export async function logout() {
   }
 }
 
-export async function getCurrentUser() {
+export type CurrentUser = { id: string; name: string; avatarUrl?: string | null } | null;
+
+export async function getCurrentUser(): Promise<CurrentUser> {
   const response = await request("/api/auth/user");
-  return response.json();
+  return response.json() as Promise<CurrentUser>;
 }

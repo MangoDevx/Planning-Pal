@@ -18,6 +18,11 @@ type SaveCalendarPayload = {
   isPriority?: boolean;
 };
 
+type SetPriorityPayload = {
+  calendarId: string;
+  isPriority: boolean;
+};
+
 function resolveBaseUrl() {
   const base = process.env.NEXT_PUBLIC_API_BASE;
   if (!base) {
@@ -56,9 +61,9 @@ export async function saveCalendar(payload: SaveCalendarPayload) {
   const dto = {
     Id: payload.id ?? crypto.randomUUID(),
     Name: payload.name,
-    IsPriority: payload.isPriority ?? false,
+    IsPriority: payload.isPriority ?? null,
     Tasks: payload.tasks.map((task) => calendarTaskToDto(task)),
-  } satisfies Pick<CalendarDto, "Id" | "Name" | "IsPriority" | "Tasks">;
+  };
 
   const res = await fetch(url, {
     method: "POST",
@@ -75,7 +80,31 @@ export async function saveCalendar(payload: SaveCalendarPayload) {
     throw new Error(message || `Failed to save calendar (${res.status})`);
   }
 
-  return res.json() as Promise<{ ok: true; calendar: CalendarDto }>;
+  return res.json() as Promise<CalendarDto>;
+}
+
+export async function setPriorityCalendar(payload: SetPriorityPayload) {
+  const base = resolveBaseUrl();
+  const url = `${base}/api/calendars/priority`;
+  const res = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      CalendarId: payload.calendarId,
+      IsPriority: payload.isPriority,
+    }),
+  });
+
+  if (!res.ok) {
+    const message = await res.text();
+    throw new Error(message || `Failed to update priority (${res.status})`);
+  }
+
+  return res.json() as Promise<CalendarDto>;
 }
 
 export type { CalendarsResponse, CalendarDto, CalendarTaskDto };

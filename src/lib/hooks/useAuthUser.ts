@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { getCurrentUser } from "@/lib/api/auth";
+import type { CurrentUser } from "@/lib/api/auth";
 
-type AuthUser = Awaited<ReturnType<typeof getCurrentUser>>;
+type AuthUser = CurrentUser;
 
 export function useAuthUser() {
   const [user, setUser] = useState<AuthUser | undefined>(undefined);

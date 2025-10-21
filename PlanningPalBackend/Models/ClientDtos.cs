@@ -17,7 +17,7 @@ public static class ClientDtos
         string? Color,
         bool? Optional,
         double? Weight,
-        string? LastUpdatedBy,
+        Guid? LastUpdatedBy,
         DateTimeOffset? LastUpdatedAt);
 
     public sealed record CalendarDto(
@@ -25,6 +25,8 @@ public static class ClientDtos
         Guid UserId,
         string Name,
         bool IsPriority,
+        DateTimeOffset UpdatedAt,
+        Guid? LastUpdatedBy,
         IReadOnlyCollection<CalendarTaskDto> Tasks);
 
     public sealed record CreateCalendarRequest(
@@ -34,6 +36,7 @@ public static class ClientDtos
         IReadOnlyCollection<CreateCalendarTaskRequest>? Tasks);
 
     public sealed record CreateCalendarTaskRequest(
+        Guid? Id,
         string Name,
         DateTimeOffset Time,
         string? Offset,
@@ -41,8 +44,10 @@ public static class ClientDtos
         string? Color,
         bool? Optional,
         double? Weight,
-        string? LastUpdatedBy,
+        Guid? LastUpdatedBy,
         DateTimeOffset? LastUpdatedAt);
+
+    public sealed record SetPriorityRequest(Guid CalendarId, bool IsPriority);
 
     public sealed record CalendarListDto(Guid UserID, IReadOnlyCollection<CalendarDto> Calendars);
 
@@ -103,6 +108,8 @@ public static class ClientDtos
             calendar.UserId,
             calendar.Name,
             calendar.IsPriority,
+            calendar.UpdatedAt,
+            calendar.LastUpdatedBy,
             tasks);
     }
 

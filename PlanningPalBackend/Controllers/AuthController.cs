@@ -1,14 +1,18 @@
-﻿using Microsoft.AspNetCore.Authentication;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using PlanningPalBackend;
+using PlanningPalBackend.Models;
 
 namespace PlanningPalBackend.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public sealed class AuthController : ControllerBase
+public sealed class AuthController(IDbContextFactory<AppDb> dbFactory) : ControllerBase
 {
     [HttpGet("login")]
     public IActionResult Login([FromQuery] string returnUrl = "/")
@@ -34,10 +38,34 @@ public sealed class AuthController : ControllerBase
     }
 
     [Authorize, HttpGet("user")]
-    public IActionResult GetUser()
+    public async Task<IActionResult> GetUser(CancellationToken cancellationToken)
     {
-        return Ok(User.Identity?.IsAuthenticated is true
-            ? new { name = User.Identity.Name, avatarUrl = User.FindFirst("urn:google:picture")?.Value }
-            : null);
+        if (User.Identity?.IsAuthenticated is not true)
+        {
+            return Ok(null);
+        }
+
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            return Ok(null);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var user = await db.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+
+        if (user is null)
+        {
+            return Ok(null);
+        }
+
+        return Ok(new
+        {
+            id = user.Id,
+            name = user.Name,
+            avatarUrl = user.AvatarUrl ?? User.FindFirst("urn:google:picture")?.Value,
+        });
     }
 }

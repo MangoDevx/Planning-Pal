@@ -37,6 +37,8 @@ export type CalendarDto = {
   UserId?: string;
   Name?: string;
   IsPriority?: boolean;
+  UpdatedAt?: string | null;
+  LastUpdatedBy?: string | null;
   Tasks: CalendarTaskDto[];
 };
 

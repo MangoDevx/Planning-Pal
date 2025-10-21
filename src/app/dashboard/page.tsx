@@ -37,7 +37,7 @@ function MobileTools() {
           <Link href="/" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
             <Home className="h-4 w-4" /> Home
           </Link>
-          <Link href="/calendars" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
+          <Link href="/calendars/list" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
             <Calendar className="h-4 w-4" /> Calendars
           </Link>
           <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">

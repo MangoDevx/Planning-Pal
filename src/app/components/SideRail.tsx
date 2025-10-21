@@ -7,7 +7,7 @@ export default function SideRail() {
   return (
     <aside className="hidden md:block self-stretch dash-side rounded-2xl p-3">
       <nav className="grid gap-2">
-        <Link href="/calendars" className="dash-btn">
+        <Link href="/calendars/list" className="dash-btn">
           <Calendar />
           Calendars
         </Link>

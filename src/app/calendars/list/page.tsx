@@ -1,0 +1,298 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Home,
+  Menu,
+  PlusCircle,
+  Share2,
+} from "lucide-react";
+import Navbar from "@/app/components/Navbar";
+import SideRail from "@/app/components/SideRail";
+import CalendarSummaryCard from "@/app/components/CalendarSummaryCard";
+import { useAuthUser } from "@/lib/hooks/useAuthUser";
+import { useCalendars } from "@/lib/hooks/useCalendars";
+import type { CalendarDto } from "@/lib/api/calendars";
+import { setPriorityCalendar } from "@/lib/api/calendars";
+
+type PriorityDraft = Record<string, boolean>;
+type FeedbackState = { kind: "success" | "error"; message: string } | null;
+
+function MobileTools() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="md:hidden sticky top-[76px] z-40 mx-auto w-[min(1500px,96%)]">
+      <div className="glass glass-border rounded-xl px-3 py-2 flex items-center justify-between">
+        <span className="text-sm font-semibold text-white/90">Calendars</span>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="calendars-tools-menu"
+          className="inline-flex items-center gap-2 rounded-lg px-2 py-1 ring-1 ring-white/15 bg-white/5 text-white/90"
+        >
+          <Menu className="h-4 w-4" />
+          Menu
+        </button>
+      </div>
+      {open && (
+        <div
+          id="calendars-tools-menu"
+          className="mt-2 glass glass-border rounded-xl divide-y divide-white/10 overflow-hidden"
+        >
+          <Link href="/dashboard" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
+            <Home className="h-4 w-4" /> Dashboard
+          </Link>
+          <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
+            <PlusCircle className="h-4 w-4" /> New calendar
+          </Link>
+          <Link href="/sessions" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
+            <Share2 className="h-4 w-4" /> Sessions
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function getCalendarName(calendar: CalendarDto) {
+  const name = calendar.Name?.trim();
+  return name && name.length > 0 ? name : "Untitled calendar";
+}
+
+export default function CalendarsListPage() {
+  const user = useAuthUser();
+  const router = useRouter();
+  const { calendars, isLoading, error, refresh } = useCalendars({ enabled: true });
+  const [priorityDraft, setPriorityDraft] = useState<PriorityDraft>({});
+  const [prioritySaving, setPrioritySaving] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackState>(null);
+
+  useEffect(() => {
+    const next: PriorityDraft = {};
+    for (const calendar of calendars) {
+      next[calendar.Id] = calendar.IsPriority ?? false;
+    }
+    setPriorityDraft(next);
+  }, [calendars]);
+
+  useEffect(() => {
+    if (user === null && typeof window !== "undefined") {
+      router.push("/login");
+    }
+  }, [user, router]);
+
+  const handleTogglePriority = async (calendar: CalendarDto) => {
+    if (prioritySaving) return;
+    const baseline: PriorityDraft = {};
+    for (const cal of calendars) {
+      baseline[cal.Id] = priorityDraft[cal.Id] ?? cal.IsPriority ?? false;
+    }
+
+    const current = baseline[calendar.Id] ?? calendar.IsPriority ?? false;
+    const next = !current;
+
+    const optimistic: PriorityDraft = { ...baseline };
+    if (next) {
+      for (const cal of calendars) {
+        optimistic[cal.Id] = cal.Id === calendar.Id;
+      }
+    } else {
+      optimistic[calendar.Id] = false;
+    }
+
+    const name = getCalendarName(calendar);
+
+    setPriorityDraft(optimistic);
+    setPrioritySaving(calendar.Id);
+    setFeedback(null);
+    try {
+      await setPriorityCalendar({ calendarId: calendar.Id, isPriority: next });
+      setFeedback({
+        kind: "success",
+        message: next ? `${name} is now your priority calendar.` : `${name} priority removed.`,
+      });
+      refresh();
+    } catch (err) {
+      setPriorityDraft(baseline);
+      setFeedback({
+        kind: "error",
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setPrioritySaving(null);
+    }
+  };
+
+  const handleDelete = (calendar: CalendarDto) => {
+    const name = getCalendarName(calendar);
+    if (typeof window !== "undefined" && !window.confirm(`Delete "${name}"? This cannot be undone yet.`)) {
+      return;
+    }
+    setFeedback({
+      kind: "error",
+      message: `Delete calendar is not wired up yet for "${name}".`,
+    });
+  };
+
+  const currentUserId = user?.id ?? null;
+
+  const cards = calendars.map((calendar) => {
+    const isPriority = priorityDraft[calendar.Id] ?? calendar.IsPriority ?? false;
+    return (
+      <CalendarSummaryCard
+        key={calendar.Id}
+        calendar={calendar}
+        isPriority={isPriority}
+        isUpdatingPriority={prioritySaving === calendar.Id}
+        onTogglePriority={handleTogglePriority}
+        onDelete={handleDelete}
+        currentUserId={currentUserId}
+      />
+    );
+  });
+
+  if (user === undefined) {
+    return (
+      <main className="landing-dark min-h-screen flex flex-col">
+        <div className="pt-3">
+          <Navbar />
+        </div>
+        <section className="mx-auto w-[min(1500px,96%)] flex-1 py-4">
+          <div className="grid h-full gap-4 md:grid-cols-[260px_1fr] items-start">
+            <div className="hidden md:block self-stretch dash-side rounded-2xl p-3">
+              <div className="space-y-3">
+                <div className="h-10 rounded bg-white/10" />
+                <div className="h-10 rounded bg-white/10" />
+                <div className="h-10 rounded bg-white/10" />
+              </div>
+            </div>
+            <div className="flex flex-col gap-4">
+              <div className="glass glass-border rounded-2xl px-5 py-4 space-y-3">
+                <div className="h-6 w-40 rounded bg-white/10" />
+                <div className="h-4 w-64 rounded bg-white/5" />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="glass glass-border rounded-2xl p-5 space-y-4 text-white/40">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <span className="h-12 w-12 rounded-xl bg-white/10" />
+                        <div className="space-y-2">
+                          <div className="h-3 w-32 rounded bg-white/10" />
+                          <div className="h-3 w-48 rounded bg-white/5" />
+                        </div>
+                      </div>
+                      <div className="h-8 w-24 rounded bg-white/10" />
+                    </div>
+                    <div className="h-3 w-24 rounded bg-white/10" />
+                    <div className="flex gap-2">
+                      <div className="h-9 flex-1 rounded bg-white/10" />
+                      <div className="h-9 flex-1 rounded bg-white/5" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (user === null) {
+    return null;
+  }
+
+  return (
+    <main className="landing-dark min-h-screen flex flex-col">
+      <div className="pt-3">
+        <Navbar />
+      </div>
+      <MobileTools />
+      <section className="mx-auto w-[min(1500px,96%)] flex-1 py-4">
+        <div className="grid h-full gap-4 md:grid-cols-[260px_1fr] items-start">
+          <SideRail />
+
+          <div className="flex flex-col gap-4">
+            <header className="glass glass-border rounded-2xl px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h1 className="text-2xl font-semibold text-white">Your calendars</h1>
+                <p className="text-sm text-white/70">
+                  Review, prioritize, or make changes to the calendars tied to your account.
+                </p>
+              </div>
+              <Link
+                href="/calendars/builder"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold text-white/85 hover:bg-white/10"
+              >
+                <PlusCircle className="h-4 w-4" />
+                Create calendar
+              </Link>
+            </header>
+
+            {feedback && (
+              <div
+                role="status"
+                className={`glass glass-border rounded-xl px-4 py-3 text-sm ${
+                  feedback.kind === "success"
+                    ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"
+                    : "border-rose-400/40 bg-rose-500/10 text-rose-100"
+                }`}
+              >
+                {feedback.message}
+              </div>
+            )}
+
+            {isLoading ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="glass glass-border rounded-2xl p-5 space-y-4 text-white/40">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <span className="h-12 w-12 rounded-xl bg-white/10" />
+                        <div className="space-y-2">
+                          <div className="h-3 w-32 rounded bg-white/10" />
+                          <div className="h-3 w-48 rounded bg-white/5" />
+                        </div>
+                      </div>
+                      <div className="h-8 w-24 rounded bg-white/10" />
+                    </div>
+                    <div className="h-3 w-24 rounded bg-white/10" />
+                    <div className="flex gap-2">
+                      <div className="h-9 flex-1 rounded bg-white/10" />
+                      <div className="h-9 flex-1 rounded bg-white/5" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : error ? (
+              <div className="glass glass-border rounded-xl border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+                {error}
+              </div>
+            ) : cards.length === 0 ? (
+              <div className="glass glass-border rounded-2xl p-6 text-white/80">
+                <h2 className="text-xl font-semibold text-white">No calendars yet</h2>
+                <p className="mt-2 text-sm">
+                  Create your first calendar to start prioritizing tasks and events. We&apos;ll list them here once
+                  they are ready.
+                </p>
+                <Link
+                  href="/calendars/builder"
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold text-white/85 hover:bg-white/10"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  Build a calendar
+                </Link>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{cards}</div>
+            )}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
