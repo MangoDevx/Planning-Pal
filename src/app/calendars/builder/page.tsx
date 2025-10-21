@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState, useRef, FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save, ChevronRight, MessageCircle, LayoutDashboard } from "lucide-react";
+import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save, ChevronRight, MessageCircle, LayoutDashboard, Globe2 } from "lucide-react";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import CalendarTaskModal, { CalendarTaskFormValues } from "@/app/components/CalendarTaskModal";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
@@ -15,6 +15,7 @@ import { CalendarTask, taskDtoToCalendarTask } from "@/lib/types/calendar";
 import type { Label } from "@/lib/types/labels";
 import SideRail from "@/app/components/SideRail";
 import { buildTonePalette } from "@/lib/utils/colorPalette";
+import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
 
 type PresenceParticipant = {
   id: string;
@@ -102,14 +103,19 @@ function buildTaskFromForm(
   labels: Label[],
   existing?: CalendarTask,
   calendarId?: string,
+  preferredTimeZone?: string,
 ): CalendarTask {
   const start = combineDateAndTime(values.date, values.time);
   start.setSeconds(0, 0);
   const end = new Date(start);
   end.setHours(end.getHours() + 1);
+  const timeUtc = new Date(start.getTime());
 
   const labelDetail = values.labelId ? labels.find((label) => label.id === values.labelId) : undefined;
   const tone = labelDetail?.colorSlug ?? values.tone;
+  const detectedTimeZone = preferredTimeZone ?? getUserTimeZone();
+  const resolvedTimeZone = detectedTimeZone ?? existing?.timeZone ?? existing?.resolvedTimeZone ?? undefined;
+  const sourceTimeZone = existing?.sourceTimeZone ?? resolvedTimeZone ?? detectedTimeZone ?? undefined;
 
   return {
     id: existing?.id ?? generateId(),
@@ -124,6 +130,11 @@ function buildTaskFromForm(
     calendarId: existing?.calendarId ?? calendarId,
     important: existing?.important,
     weight: existing?.weight,
+    timeZone: resolvedTimeZone,
+    resolvedTimeZone,
+    sourceTimeZone,
+    timeUtc,
+    lastUpdatedByTimeZone: resolvedTimeZone ?? existing?.lastUpdatedByTimeZone,
   };
 }
 
@@ -202,6 +213,13 @@ function CalendarBuilderPageInner() {
     enabled: Boolean(calendarId),
     calendarId,
   });
+  const activeTimeZone = useMemo(() => {
+    if (loadedCalendar?.ResolvedTimeZone && loadedCalendar.ResolvedTimeZone.length > 0) {
+      return loadedCalendar.ResolvedTimeZone;
+    }
+    return getUserTimeZone() ?? "UTC";
+  }, [loadedCalendar?.ResolvedTimeZone]);
+  const activeTimeZoneLabel = useMemo(() => formatTimeZoneLabel(activeTimeZone), [activeTimeZone]);
   const {
     colors,
     isLoading: colorsLoading,
@@ -260,7 +278,7 @@ function CalendarBuilderPageInner() {
   const handleSubmitTask = (values: CalendarTaskFormValues) => {
     if (!modalState) return;
     const existing = modalState.mode === "edit" ? modalState.task : undefined;
-    const newTask = buildTaskFromForm(values, labels, existing, calendarId);
+    const newTask = buildTaskFromForm(values, labels, existing, calendarId, activeTimeZone);
     if (modalState.mode === "create") {
       setTasks((prev) => [...prev, newTask].sort(sortByStart));
     } else {
@@ -286,11 +304,17 @@ function CalendarBuilderPageInner() {
     setSaveMessage(undefined);
     setSaveError(undefined);
     try {
-      await saveCalendar({
+      const persisted = await saveCalendar({
         id: calendarId,
         name: title.trim() || "Untitled calendar",
         tasks,
       });
+      const normalizedName = persisted.Name ?? title;
+      if (normalizedName && normalizedName !== title) {
+        setTitle(normalizedName);
+      }
+      const syncedTasks = (persisted.Tasks ?? []).map((dto) => taskDtoToCalendarTask(dto, persisted.Id)).sort(sortByStart);
+      setTasks(syncedTasks);
       setSaveMessage("Calendar saved");
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : String(error));
@@ -446,6 +470,16 @@ function CalendarBuilderPageInner() {
 
             <div className="min-h-0 flex-1 overflow-hidden px-6 py-4">
               <div className="flex h-full min-h-0 flex-col">
+                <div className="mb-4 flex items-center justify-between">
+                  <span
+                    className="inline-flex items-center gap-2 rounded-full bg-white/8 px-3 py-1 text-[11px] font-semibold text-white/85 ring-1 ring-white/15"
+                    title={`Times adjusted to ${activeTimeZoneLabel}`}
+                    aria-live="polite"
+                  >
+                    <Globe2 className="h-3.5 w-3.5" />
+                    {`Times shown in ${activeTimeZoneLabel}`}
+                  </span>
+                </div>
                 <MonthlyCalendar
                   variant="workspace"
                   monthCursor={cursor}

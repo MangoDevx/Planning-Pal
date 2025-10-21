@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using NodaTime;
 
 namespace PlanningPalBackend.Models;
 
@@ -18,7 +19,11 @@ public static class ClientDtos
         bool? Optional,
         double? Weight,
         Guid? LastUpdatedBy,
-        DateTimeOffset? LastUpdatedAt);
+        DateTimeOffset? LastUpdatedAt,
+        string? SourceTimeZone,
+        string? ResolvedTimeZone,
+        DateTimeOffset TimeUtc,
+        string? LastUpdatedByTimeZone);
 
     public sealed record CalendarDto(
         Guid Id,
@@ -27,6 +32,7 @@ public static class ClientDtos
         bool IsPriority,
         DateTimeOffset UpdatedAt,
         Guid? LastUpdatedBy,
+        string ResolvedTimeZone,
         int TaskCount,
         IReadOnlyCollection<CalendarTaskDto> Tasks);
 
@@ -34,6 +40,7 @@ public static class ClientDtos
         Guid Id,
         string? Name,
         bool? IsPriority,
+        string? TimeZone,
         IReadOnlyCollection<CreateCalendarTaskRequest>? Tasks);
 
     public sealed record CreateCalendarTaskRequest(
@@ -41,6 +48,7 @@ public static class ClientDtos
         string Name,
         DateTimeOffset Time,
         string? Offset,
+        string? TimeZone,
         Guid? LabelId,
         string? Color,
         bool? Optional,
@@ -90,24 +98,37 @@ public static class ClientDtos
         DbCalendarModels.Calendar calendar,
         int taskCount,
         bool includeTasks,
-        IEnumerable<DbCalendarModels.CalendarTask>? tasksOverride = null)
+        IEnumerable<DbCalendarModels.CalendarTask>? tasksOverride = null,
+        DateTimeZone? viewerZone = null)
     {
         var tasksSource = includeTasks ? (tasksOverride ?? calendar.Tasks) : Array.Empty<DbCalendarModels.CalendarTask>();
+        var zone = viewerZone ?? DateTimeZone.Utc;
 
         var tasks = tasksSource
             .OrderBy(t => t.Time)
-            .Select(t => new CalendarTaskDto(
-                t.Id,
-                t.Name,
-                t.Time,
-                t.Offset,
-                t.LabelId,
-                t.LabelName,
-                t.Color,
-                t.Optional,
-                t.Weight,
-                t.LastUpdatedBy,
-                t.LastUpdatedAt))
+            .Select(t =>
+            {
+                var utc = NormalizeUtc(t.Time);
+                var instant = Instant.FromDateTimeOffset(utc);
+                var zoned = instant.InZone(zone);
+
+                return new CalendarTaskDto(
+                    t.Id,
+                    t.Name,
+                    zoned.ToDateTimeOffset(),
+                    FormatOffset(zoned.Offset),
+                    t.LabelId,
+                    t.LabelName,
+                    t.Color,
+                    t.Optional,
+                    t.Weight,
+                    t.LastUpdatedBy,
+                    t.LastUpdatedAt?.ToUniversalTime(),
+                    t.SourceTimeZone,
+                    zone.Id,
+                    utc,
+                    t.LastUpdatedByTimeZone);
+            })
             .ToArray();
 
         return new CalendarDto(
@@ -117,6 +138,7 @@ public static class ClientDtos
             calendar.IsPriority,
             calendar.UpdatedAt,
             calendar.LastUpdatedBy,
+            zone.Id,
             taskCount,
             tasks);
     }
@@ -149,4 +171,20 @@ public static class ClientDtos
             label.Color?.Slug,
             label.Color?.Name,
             label.Color?.Hex);
+
+    private static DateTimeOffset NormalizeUtc(DateTimeOffset time)
+    {
+        var utc = time.ToUniversalTime();
+        return new DateTimeOffset(utc.UtcDateTime, TimeSpan.Zero);
+    }
+
+    private static string? FormatOffset(Offset offset)
+    {
+        if (offset == Offset.Zero)
+        {
+            return "Z";
+        }
+
+        return offset.ToString("+HH:mm", null);
+    }
 }

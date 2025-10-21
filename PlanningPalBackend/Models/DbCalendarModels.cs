@@ -23,6 +23,12 @@ public static class DbCalendarModels
 
         public Guid? LastUpdatedBy { get; set; }
 
+        [MaxLength(100)]
+        public string? CreatedByTimeZone { get; set; }
+
+        [MaxLength(100)]
+        public string? LastUpdatedByTimeZone { get; set; }
+
         public ICollection<CalendarTask> Tasks { get; set; } = new List<CalendarTask>();
 
         [ForeignKey(nameof(UserId))]
@@ -44,6 +50,9 @@ public static class DbCalendarModels
         [MaxLength(10)]
         public string? Offset { get; set; }
 
+        [MaxLength(100)]
+        public string? SourceTimeZone { get; set; }
+
         public Guid? LabelId { get; set; }
 
         [MaxLength(200)]
@@ -59,6 +68,9 @@ public static class DbCalendarModels
         public Guid? LastUpdatedBy { get; set; }
 
         public DateTimeOffset? LastUpdatedAt { get; set; }
+
+        [MaxLength(100)]
+        public string? LastUpdatedByTimeZone { get; set; }
 
         public Calendar? Calendar { get; set; }
 

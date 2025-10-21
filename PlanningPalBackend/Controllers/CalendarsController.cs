@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using NodaTime;
 using PlanningPalBackend.Models;
 
 namespace PlanningPalBackend.Controllers;
@@ -13,8 +14,15 @@ namespace PlanningPalBackend.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : ControllerBase
+public sealed class CalendarsController(
+    IDbContextFactory<AppDb> dbFactory,
+    IClock clock,
+    IDateTimeZoneProvider timeZoneProvider) : ControllerBase
 {
+    private readonly IDbContextFactory<AppDb> _dbFactory = dbFactory;
+    private readonly IClock _clock = clock;
+    private readonly IDateTimeZoneProvider _timeZoneProvider = timeZoneProvider;
+
     [HttpGet("list")]
     public async Task<ActionResult<ClientDtos.CalendarListDto>> GetUserCalendarList(CancellationToken cancellationToken = default)
     {
@@ -24,7 +32,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return Unauthorized();
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await db.Users
             .AsNoTracking()
@@ -34,6 +42,8 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         {
             return Unauthorized();
         }
+
+        var viewerZone = ResolveViewerZone();
 
         var calendars = await db.Calendars
             .AsNoTracking()
@@ -50,7 +60,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         var payload = new ClientDtos.CalendarListDto(
             user.Id,
             calendars
-                .Select(c => ClientDtos.ToCalendarDto(c.Calendar, c.TaskCount, includeTasks: false))
+                .Select(c => ClientDtos.ToCalendarDto(c.Calendar, c.TaskCount, includeTasks: false, viewerZone: viewerZone))
                 .ToArray());
 
         return Ok(payload);
@@ -65,7 +75,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return Unauthorized();
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await db.Users
             .AsNoTracking()
@@ -75,6 +85,8 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         {
             return Unauthorized();
         }
+
+        var viewerZone = ResolveViewerZone();
 
         var calendar = await db.Calendars
             .AsNoTracking()
@@ -86,7 +98,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return NotFound();
         }
 
-        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true);
+        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true, viewerZone: viewerZone);
         return Ok(dto);
     }
 
@@ -99,7 +111,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return Unauthorized();
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await db.Users
             .AsNoTracking()
@@ -109,6 +121,8 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         {
             return Unauthorized();
         }
+
+        var viewerZone = ResolveViewerZone();
 
         var calendar = await db.Calendars
             .AsNoTracking()
@@ -120,7 +134,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return NotFound();
         }
 
-        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true);
+        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true, viewerZone: viewerZone);
         return Ok(dto);
     }
 
@@ -138,7 +152,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return Unauthorized();
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
         if (user is null)
         {
@@ -174,7 +188,9 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         var calendar = await db.Calendars
             .SingleOrDefaultAsync(c => c.Id == requestedId && c.UserId == user.Id, cancellationToken);
 
-        var now = DateTimeOffset.UtcNow;
+        var uploaderZone = ResolveUploaderZone(request.TimeZone);
+        var nowInstant = _clock.GetCurrentInstant();
+        var now = new DateTimeOffset(nowInstant.ToDateTimeUtc(), TimeSpan.Zero);
         var isNew = calendar is null;
         if (calendar is null)
         {
@@ -185,6 +201,8 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
                 CreatedAt = now,
                 UpdatedAt = now,
                 LastUpdatedBy = user.Id,
+                CreatedByTimeZone = uploaderZone.Id,
+                LastUpdatedByTimeZone = uploaderZone.Id,
             };
             db.Calendars.Add(calendar);
         }
@@ -194,6 +212,11 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         calendar.IsPriority = requestedPriority;
         calendar.UpdatedAt = now;
         calendar.LastUpdatedBy = user.Id;
+        calendar.LastUpdatedByTimeZone = uploaderZone.Id;
+        if (string.IsNullOrWhiteSpace(calendar.CreatedByTimeZone))
+        {
+            calendar.CreatedByTimeZone = uploaderZone.Id;
+        }
 
         var existingTasks = isNew
             ? new Dictionary<Guid, DbCalendarModels.CalendarTask>()
@@ -222,6 +245,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
 
             var name = string.IsNullOrWhiteSpace(reqTask.Name) ? "Untitled task" : reqTask.Name.Trim();
             var labelId = reqTask.LabelId;
+            var taskZone = ResolveUploaderZone(reqTask.TimeZone);
             DbLabelModels.Label? label = null;
 
             if (labelId.HasValue)
@@ -244,8 +268,10 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             }
 
             task.Name = name;
-            task.Time = reqTask.Time;
-            task.Offset = NormalizeOffset(reqTask.Offset, reqTask.Time);
+            var normalizedTime = reqTask.Time.ToUniversalTime();
+            task.Time = normalizedTime;
+            task.Offset = NormalizeOffset(reqTask.Offset, normalizedTime, taskZone);
+            task.SourceTimeZone = taskZone.Id;
             task.LabelId = label?.Id;
             task.LabelName = label?.Name;
             task.Color = colorSlug;
@@ -253,6 +279,11 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             task.Weight = reqTask.Weight;
             task.LastUpdatedBy = user.Id;
             task.LastUpdatedAt = now;
+            task.LastUpdatedByTimeZone = uploaderZone.Id;
+            if (string.IsNullOrWhiteSpace(task.SourceTimeZone))
+            {
+                task.SourceTimeZone = taskZone.Id;
+            }
         }
 
         if (existingTasks.Count > 0)
@@ -277,7 +308,8 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             .Include(c => c.Tasks)
             .SingleAsync(c => c.Id == calendar.Id, cancellationToken);
 
-        var dto = ClientDtos.ToCalendarDto(persistedCalendar, persistedCalendar.Tasks.Count, includeTasks: true);
+        var viewerZone = ResolveViewerZone();
+        var dto = ClientDtos.ToCalendarDto(persistedCalendar, persistedCalendar.Tasks.Count, includeTasks: true, viewerZone: viewerZone);
         if (isNew)
         {
             return Created($"/api/calendars/{dto.Id}", dto);
@@ -300,7 +332,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return Unauthorized();
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await db.Users
             .AsNoTracking()
@@ -320,7 +352,9 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return NotFound();
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var uploaderZone = ResolveUploaderZone(null).Id;
+        var nowInstant = _clock.GetCurrentInstant();
+        var now = new DateTimeOffset(nowInstant.ToDateTimeUtc(), TimeSpan.Zero);
 
         if (request.IsPriority)
         {
@@ -329,34 +363,117 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
                 .ExecuteUpdateAsync(updates => updates
                     .SetProperty(c => c.IsPriority, false)
                     .SetProperty(c => c.UpdatedAt, now)
-                    .SetProperty(c => c.LastUpdatedBy, user.Id), cancellationToken);
+                    .SetProperty(c => c.LastUpdatedBy, user.Id)
+                    .SetProperty(c => c.LastUpdatedByTimeZone, uploaderZone), cancellationToken);
         }
 
         calendar.IsPriority = request.IsPriority;
         calendar.UpdatedAt = now;
         calendar.LastUpdatedBy = user.Id;
+        calendar.LastUpdatedByTimeZone = uploaderZone;
 
         await db.SaveChangesAsync(cancellationToken);
 
-        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true);
+        var viewerZone = ResolveViewerZone();
+        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true, viewerZone: viewerZone);
         return Ok(dto);
     }
 
-    private static string? NormalizeOffset(string? rawOffset, DateTimeOffset time)
+    private DateTimeZone ResolveViewerZone()
+    {
+        if (TryResolveTimeZone(GetRequestedTimeZoneId(), out var zone))
+        {
+            return zone;
+        }
+
+        return DateTimeZone.Utc;
+    }
+
+    private DateTimeZone ResolveUploaderZone(string? providedTimeZone)
+    {
+        if (TryResolveTimeZone(providedTimeZone, out var zone))
+        {
+            return zone;
+        }
+
+        return ResolveViewerZone();
+    }
+
+    private bool TryResolveTimeZone(string? timeZoneId, out DateTimeZone zone)
+    {
+        if (!string.IsNullOrWhiteSpace(timeZoneId))
+        {
+            var trimmed = timeZoneId.Trim();
+            var resolved = _timeZoneProvider.GetZoneOrNull(trimmed);
+            if (resolved is not null)
+            {
+                zone = resolved;
+                return true;
+            }
+        }
+
+        zone = DateTimeZone.Utc;
+        return false;
+    }
+
+    private string? GetRequestedTimeZoneId()
+    {
+        if (Request.Query.TryGetValue("tz", out var queryTz) && queryTz.Count > 0)
+        {
+            var fromQuery = queryTz.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(fromQuery))
+            {
+                return fromQuery;
+            }
+        }
+
+        if (Request.Headers.TryGetValue("Time-Zone", out var headerTz) && headerTz.Count > 0)
+        {
+            var fromHeader = headerTz.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(fromHeader))
+            {
+                return fromHeader;
+            }
+        }
+
+        if (Request.Headers.TryGetValue("X-Timezone", out var altHeader) && altHeader.Count > 0)
+        {
+            var fromHeader = altHeader.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(fromHeader))
+            {
+                return fromHeader;
+            }
+        }
+
+        if (Request.Headers.TryGetValue("Timezone", out var legacyHeader) && legacyHeader.Count > 0)
+        {
+            var fromHeader = legacyHeader.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(fromHeader))
+            {
+                return fromHeader;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? NormalizeOffset(string? rawOffset, DateTimeOffset time, DateTimeZone zone)
     {
         if (!string.IsNullOrWhiteSpace(rawOffset))
         {
             return rawOffset;
         }
 
-        var offset = time.Offset;
-        if (offset == TimeSpan.Zero)
+        var instant = Instant.FromDateTimeOffset(time);
+        var offset = zone.GetUtcOffset(instant);
+        if (offset == Offset.Zero)
         {
             return "Z";
         }
 
-        var sign = offset >= TimeSpan.Zero ? "+" : "-";
-        var absolute = offset.Duration();
+        var offsetSpan = offset.ToTimeSpan();
+        var sign = offsetSpan >= TimeSpan.Zero ? "+" : "-";
+        var absolute = offsetSpan.Duration();
         return $"{sign}{absolute:hh\\:mm}";
     }
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using NodaTime;
 using PlanningPalBackend;
 using PlanningPalBackend.Models;
 using PlanningPalBackend.Services;
@@ -27,6 +28,8 @@ builder.Services.AddDbContextFactory<AppDb>(o => o.UseSqlite(cs));
 builder.Services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
 builder.Services.AddHostedService<BackgroundTaskQueueService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddSingleton<IClock>(_ => NodaTime.SystemClock.Instance);
+builder.Services.AddSingleton<IDateTimeZoneProvider>(_ => DateTimeZoneProviders.Tzdb);
 
 
 var frontendOrigins = new string[] { "https://planning.keithrm.com", "https://localhost:3000" };

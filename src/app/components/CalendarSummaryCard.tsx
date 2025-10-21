@@ -2,8 +2,9 @@
 
 import { forwardRef } from "react";
 import Link from "next/link";
-import { Calendar as CalendarIcon, Loader2, Pencil, Star, Trash2 } from "lucide-react";
+import { Calendar as CalendarIcon, Loader2, Pencil, Star, Trash2, Globe2 } from "lucide-react";
 import type { CalendarDto } from "@/lib/api/calendars";
+import { formatTimeZoneLabel } from "@/lib/utils/timezone";
 
 type CalendarSummaryCardProps = {
   calendar: CalendarDto;
@@ -51,6 +52,7 @@ const CalendarSummaryCard = forwardRef<HTMLDivElement, CalendarSummaryCardProps>
     const tasksCount = typeof calendar.TaskCount === "number" ? calendar.TaskCount : (calendar.Tasks?.length ?? 0);
     const priorityTitle = isPriority ? "Priority calendar. Click to unset." : "Mark this calendar as your priority view.";
     const showPriorityPill = isPriority;
+    const timeZoneLabel = formatTimeZoneLabel(calendar.ResolvedTimeZone ?? null);
 
     return (
       <article
@@ -72,6 +74,10 @@ const CalendarSummaryCard = forwardRef<HTMLDivElement, CalendarSummaryCardProps>
               <h2 className="text-lg font-semibold">{getCalendarName(calendar)}</h2>
               <p className="text-xs text-white/60">
                 Last updated {updatedAtLabel} · {updatedByLabel}
+              </p>
+              <p className="flex items-center gap-1 text-[11px] text-white/55">
+                <Globe2 className="h-3 w-3" />
+                {timeZoneLabel}
               </p>
             </div>
           </div>

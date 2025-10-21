@@ -16,6 +16,11 @@ export type CalendarTask = {
   lastUpdatedBy?: string;
   lastUpdatedAt?: Date;
   important?: boolean;
+  timeZone?: string;
+  sourceTimeZone?: string;
+  resolvedTimeZone?: string;
+  timeUtc?: Date;
+  lastUpdatedByTimeZone?: string;
 };
 
 export type CalendarTaskDto = {
@@ -23,6 +28,10 @@ export type CalendarTaskDto = {
   Name: string;
   Time: string;
   Offset?: string | null;
+  TimeZone?: string | null;
+  SourceTimeZone?: string | null;
+  ResolvedTimeZone?: string | null;
+  TimeUtc?: string | null;
   LabelId?: string | null;
   LabelName?: string | null;
   Color?: string | null;
@@ -30,6 +39,7 @@ export type CalendarTaskDto = {
   Weight?: number | null;
   LastUpdatedBy?: string | null;
   LastUpdatedAt?: string | null;
+  LastUpdatedByTimeZone?: string | null;
 };
 
 export type CalendarDto = {
@@ -39,6 +49,7 @@ export type CalendarDto = {
   IsPriority?: boolean;
   UpdatedAt?: string | null;
   LastUpdatedBy?: string | null;
+  ResolvedTimeZone?: string | null;
   TaskCount?: number;
   Tasks: CalendarTaskDto[];
 };
@@ -88,6 +99,8 @@ export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string):
     end.setHours(end.getHours() + 1);
   }
 
+  const timeUtc = dto.TimeUtc ? new Date(dto.TimeUtc) : new Date(start);
+
   return {
     id: dto.Id ?? `${calendarId}-${dto.Name}-${start.toISOString()}`,
     title: dto.Name,
@@ -103,15 +116,27 @@ export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string):
     lastUpdatedBy: dto.LastUpdatedBy ?? undefined,
     lastUpdatedAt: dto.LastUpdatedAt ? new Date(dto.LastUpdatedAt) : undefined,
     important: dto.Weight ? dto.Weight >= 0.7 : undefined,
+    timeZone: dto.TimeZone ?? dto.ResolvedTimeZone ?? undefined,
+    sourceTimeZone: dto.SourceTimeZone ?? undefined,
+    resolvedTimeZone: dto.ResolvedTimeZone ?? dto.TimeZone ?? undefined,
+    timeUtc,
+    lastUpdatedByTimeZone: dto.LastUpdatedByTimeZone ?? undefined,
   };
 }
 
-export function calendarTaskToDto(task: CalendarTask): CalendarTaskDto {
+export function calendarTaskToDto(task: CalendarTask, fallbackTimeZone?: string | null): CalendarTaskDto {
+  const timeZone = task.timeZone ?? task.resolvedTimeZone ?? fallbackTimeZone ?? null;
+  const timeUtc = task.timeUtc ?? task.start;
+
   return {
     Id: task.id,
     Name: task.title,
     Time: task.start.toISOString(),
     Offset: offsetFromDate(task.start),
+    TimeZone: timeZone,
+    SourceTimeZone: task.sourceTimeZone ?? timeZone ?? null,
+    ResolvedTimeZone: task.resolvedTimeZone ?? timeZone ?? null,
+    TimeUtc: timeUtc.toISOString(),
     LabelId: task.labelId ?? null,
     LabelName: task.labelName ?? task.description ?? null,
     Color: task.tone ?? task.color ?? null,
@@ -119,5 +144,6 @@ export function calendarTaskToDto(task: CalendarTask): CalendarTaskDto {
     Weight: task.weight ?? null,
     LastUpdatedBy: task.lastUpdatedBy ?? null,
     LastUpdatedAt: task.lastUpdatedAt ? task.lastUpdatedAt.toISOString() : null,
+    LastUpdatedByTimeZone: task.lastUpdatedByTimeZone ?? null,
   };
 }

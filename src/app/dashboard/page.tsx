@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Calendar, Clock, Home, PlusCircle, Share2, Menu } from "lucide-react";
+import { Calendar, Clock, Home, PlusCircle, Share2, Menu, Globe2 } from "lucide-react";
 import Navbar from "@/app/components/Navbar";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import SideRail from "@/app/components/SideRail";
@@ -14,6 +14,7 @@ import DashboardCard from "@/app/components/DashboardCard";
 import NotesCard from "@/app/components/NotesCard";
 import { useColors } from "@/lib/hooks/useColors";
 import { buildTonePalette, resolvePaletteColor, FALLBACK_TONE_COLOR } from "@/lib/utils/colorPalette";
+import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
 
 /* --- small helper shown only on mobile --- */
 function MobileTools() {
@@ -71,6 +72,13 @@ export default function Dashboard() {
     isLoading: priorityCalendarLoading,
     error: priorityCalendarError,
   } = usePriorityCalendar(true);
+  const priorityTimeZone = useMemo(() => {
+    if (priorityCalendarDetail?.ResolvedTimeZone && priorityCalendarDetail.ResolvedTimeZone.length > 0) {
+      return priorityCalendarDetail.ResolvedTimeZone;
+    }
+    return getUserTimeZone() ?? "UTC";
+  }, [priorityCalendarDetail?.ResolvedTimeZone]);
+  const priorityTimeZoneLabel = useMemo(() => formatTimeZoneLabel(priorityTimeZone), [priorityTimeZone]);
   const { colors } = useColors();
   const tonePalette = useMemo(() => buildTonePalette(colors), [colors]);
 
@@ -164,15 +172,27 @@ export default function Dashboard() {
             >
               <div className="min-h-0 h-[420px] sm:h-[500px] md:h-auto md:flex-1 w-full">
                 {priorityCalendarDetail ? (
-                  <MonthlyCalendar
-                    variant="dashboard"
-                    isCompact
-                    monthCursor={visibleMonth}
-                    onMonthChange={handleMonthChange}
-                    tasks={visibleTasks}
-                    tonePalette={tonePalette}
-                    isLoading={priorityCalendarLoading}
-                  />
+                  <>
+                    <div className="mb-3 flex items-center justify-start">
+                      <span
+                        className="inline-flex items-center gap-2 rounded-full bg-white/8 px-3 py-1 text-[10px] font-semibold text-white/85 ring-1 ring-white/15"
+                        title={`Times adjusted to ${priorityTimeZoneLabel}`}
+                        aria-live="polite"
+                      >
+                        <Globe2 className="h-3 w-3" />
+                        {`Times shown in ${priorityTimeZoneLabel}`}
+                      </span>
+                    </div>
+                    <MonthlyCalendar
+                      variant="dashboard"
+                      isCompact
+                      monthCursor={visibleMonth}
+                      onMonthChange={handleMonthChange}
+                      tasks={visibleTasks}
+                      tonePalette={tonePalette}
+                      isLoading={priorityCalendarLoading}
+                    />
+                  </>
                 ) : (
                   !priorityCalendarLoading && (
                     <div className="flex h-full items-center justify-center text-sm text-white/70">

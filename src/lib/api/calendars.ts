@@ -5,6 +5,7 @@ import type {
   CalendarTaskDto,
 } from "@/lib/types/calendar";
 import { calendarTaskToDto } from "@/lib/types/calendar";
+import { getUserTimeZone } from "@/lib/utils/timezone";
 
 type SaveCalendarPayload = {
   id?: string;
@@ -28,10 +29,18 @@ function resolveBaseUrl() {
 
 export async function fetchCalendarSummaries(signal?: AbortSignal) {
   const base = resolveBaseUrl();
-  const url = `${base}/api/calendars/list`;
-  const res = await fetch(url, {
+  const timeZone = getUserTimeZone();
+  const url = new URL("/api/calendars/list", base);
+  if (timeZone) {
+    url.searchParams.set("tz", timeZone);
+  }
+
+  const res = await fetch(url.toString(), {
     credentials: "include",
-    headers: { Accept: "application/json" },
+    headers: {
+      Accept: "application/json",
+      ...(timeZone ? { "Time-Zone": timeZone } : {}),
+    },
     cache: "no-store",
     signal,
   });
@@ -46,10 +55,18 @@ export async function fetchCalendarSummaries(signal?: AbortSignal) {
 
 export async function fetchCalendarById(calendarId: string, signal?: AbortSignal) {
   const base = resolveBaseUrl();
-  const url = `${base}/api/calendars/${calendarId}`;
-  const res = await fetch(url, {
+  const timeZone = getUserTimeZone();
+  const url = new URL(`/api/calendars/${calendarId}`, base);
+  if (timeZone) {
+    url.searchParams.set("tz", timeZone);
+  }
+
+  const res = await fetch(url.toString(), {
     credentials: "include",
-    headers: { Accept: "application/json" },
+    headers: {
+      Accept: "application/json",
+      ...(timeZone ? { "Time-Zone": timeZone } : {}),
+    },
     cache: "no-store",
     signal,
   });
@@ -64,10 +81,18 @@ export async function fetchCalendarById(calendarId: string, signal?: AbortSignal
 
 export async function fetchPriorityCalendar(signal?: AbortSignal) {
   const base = resolveBaseUrl();
-  const url = `${base}/api/calendars/priority`;
-  const res = await fetch(url, {
+  const timeZone = getUserTimeZone();
+  const url = new URL("/api/calendars/priority", base);
+  if (timeZone) {
+    url.searchParams.set("tz", timeZone);
+  }
+
+  const res = await fetch(url.toString(), {
     credentials: "include",
-    headers: { Accept: "application/json" },
+    headers: {
+      Accept: "application/json",
+      ...(timeZone ? { "Time-Zone": timeZone } : {}),
+    },
     cache: "no-store",
     signal,
   });
@@ -86,12 +111,14 @@ export async function fetchPriorityCalendar(signal?: AbortSignal) {
 
 export async function saveCalendar(payload: SaveCalendarPayload) {
   const base = resolveBaseUrl();
+  const timeZone = getUserTimeZone();
   const url = `${base}/api/calendars`;
   const dto = {
     Id: payload.id ?? crypto.randomUUID(),
     Name: payload.name,
     IsPriority: payload.isPriority ?? null,
-    Tasks: payload.tasks.map((task) => calendarTaskToDto(task)),
+    TimeZone: timeZone ?? null,
+    Tasks: payload.tasks.map((task) => calendarTaskToDto(task, timeZone)),
   };
 
   const res = await fetch(url, {
@@ -100,6 +127,7 @@ export async function saveCalendar(payload: SaveCalendarPayload) {
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...(timeZone ? { "Time-Zone": timeZone } : {}),
     },
     body: JSON.stringify(dto),
   });
@@ -114,6 +142,7 @@ export async function saveCalendar(payload: SaveCalendarPayload) {
 
 export async function setPriorityCalendar(payload: SetPriorityPayload) {
   const base = resolveBaseUrl();
+  const timeZone = getUserTimeZone();
   const url = `${base}/api/calendars/priority`;
   const res = await fetch(url, {
     method: "POST",
@@ -121,6 +150,7 @@ export async function setPriorityCalendar(payload: SetPriorityPayload) {
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...(timeZone ? { "Time-Zone": timeZone } : {}),
     },
     body: JSON.stringify({
       CalendarId: payload.calendarId,
