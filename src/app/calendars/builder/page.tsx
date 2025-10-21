@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState, useRef, FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save, ChevronRight, MessageCircle, LayoutDashboard, Globe2 } from "lucide-react";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
@@ -424,14 +425,24 @@ function CalendarBuilderPageInner() {
                     {presenceParticipants.map((participant, index) => {
                       const hasAvatar = Boolean(participant.avatarUrl);
                       return (
-                        <span
-                          key={participant.id}
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-full ring-2 ring-white/15 text-xs font-semibold uppercase text-white/90 ${hasAvatar ? "bg-cover bg-center bg-no-repeat" : participant.accent} ${index > 0 ? "-ml-2" : ""}`}
-                          style={hasAvatar ? { backgroundImage: `url(${participant.avatarUrl ?? ""})` } : undefined}
-                          title={participant.name}
-                        >
-                          {!hasAvatar && getInitials(participant.name)}
-                        </span>
+                        <div key={participant.id} className={index > 0 ? "-ml-2" : ""} title={participant.name}>
+                          {hasAvatar && participant.avatarUrl ? (
+                            <Image
+                              src={participant.avatarUrl}
+                              alt={`${participant.name}'s avatar`}
+                              referrerPolicy="no-referrer"
+                              width={32}
+                              height={32}
+                              className="h-8 w-8 rounded-full ring-2 ring-white/15 object-cover"
+                            />
+                          ) : (
+                            <span
+                              className={`inline-flex h-8 w-8 items-center justify-center rounded-full ring-2 ring-white/15 text-xs font-semibold uppercase text-white/90 ${participant.accent}`}
+                            >
+                              {getInitials(participant.name)}
+                            </span>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -536,13 +547,21 @@ function CalendarBuilderPageInner() {
                     const initials = getInitials(message.User);
                     const isSelf = user?.id ? message.UserID === user.id : false;
                     const timestamp = formatMessageTimestamp(message.TimeSent);
-                    const avatar = (
+                    const avatar = hasAvatar && message.AvatarUrl ? (
+                      <Image
+                        src={message.AvatarUrl}
+                        alt={`${message.User}'s avatar`}
+                        referrerPolicy="no-referrer"
+                        width={32}
+                        height={32}
+                        className="h-8 w-8 flex-shrink-0 rounded-full ring-1 ring-white/15 object-cover"
+                      />
+                    ) : (
                       <span
-                        className={`inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ring-1 ring-white/15 bg-white/10 text-[11px] font-semibold text-white aspect-square ${hasAvatar ? "bg-cover bg-center bg-no-repeat" : ""}`}
-                        style={hasAvatar ? { backgroundImage: `url(${message.AvatarUrl ?? ""})` } : undefined}
+                        className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ring-1 ring-white/15 bg-white/10 text-[11px] font-semibold text-white aspect-square"
                         title={message.User}
                       >
-                        {!hasAvatar && initials}
+                        {initials}
                       </span>
                     );
 
