@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -72,6 +72,8 @@ export default function CalendarsListPage() {
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [feedbackVisible, setFeedbackVisible] = useState(false);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const previousPositions = useRef<Record<string, DOMRect>>({});
 
   useEffect(() => {
     const next: PriorityDraft = {};
@@ -183,9 +185,52 @@ export default function CalendarsListPage() {
         onTogglePriority={handleTogglePriority}
         onDelete={handleDelete}
         currentUserId={currentUserId}
+        ref={(node) => {
+          cardRefs.current[calendar.Id] = node;
+          if (!node) {
+            delete cardRefs.current[calendar.Id];
+          }
+        }}
       />
     );
   });
+
+  useLayoutEffect(() => {
+    const newPositions: Record<string, DOMRect> = {};
+    calendars.forEach((calendar) => {
+      const node = cardRefs.current[calendar.Id];
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      newPositions[calendar.Id] = rect;
+      const prev = previousPositions.current[calendar.Id];
+      if (prev) {
+        const dx = prev.left - rect.left;
+        const dy = prev.top - rect.top;
+        if (dx || dy) {
+          node.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px)`, opacity: 0.85 },
+              { transform: "translate(0, 0)", opacity: 1 },
+            ],
+            {
+              duration: 650,
+              easing: "cubic-bezier(.22, .61, .36, 1)",
+              fill: "both",
+            }
+          );
+        }
+      } else {
+        node.animate(
+          [
+            { transform: "scale(0.92)", opacity: 0.8 },
+            { transform: "scale(1)", opacity: 1 },
+          ],
+          { duration: 300, easing: "ease-out", fill: "both" }
+        );
+      }
+    });
+    previousPositions.current = newPositions;
+  }, [calendars]);
 
   if (user === undefined) {
     return (

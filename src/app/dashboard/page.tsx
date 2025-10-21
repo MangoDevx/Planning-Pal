@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Calendar, Clock, Home, PlusCircle, Share2, Menu } from "lucide-react";
 import Navbar from "@/app/components/Navbar";
@@ -12,6 +12,8 @@ import { taskDtoToCalendarTask, CalendarTask } from "@/lib/types/calendar";
 import { deriveImportant, deriveToday, deriveUpcoming } from "@/lib/utils/calendar-derive";
 import DashboardCard from "@/app/components/DashboardCard";
 import NotesCard from "@/app/components/NotesCard";
+import { useColors } from "@/lib/hooks/useColors";
+import { buildTonePalette, resolvePaletteColor, FALLBACK_TONE_COLOR } from "@/lib/utils/colorPalette";
 
 /* --- small helper shown only on mobile --- */
 function MobileTools() {
@@ -69,6 +71,8 @@ export default function Dashboard() {
     isLoading: priorityCalendarLoading,
     error: priorityCalendarError,
   } = usePriorityCalendar(true);
+  const { colors } = useColors();
+  const tonePalette = useMemo(() => buildTonePalette(colors), [colors]);
 
   const allTasks = useMemo(() => {
     if (!priorityCalendarDetail) return [] as CalendarTask[];
@@ -95,16 +99,9 @@ export default function Dashboard() {
     setVisibleMonth(new Date(next.getFullYear(), next.getMonth(), 1));
   };
 
-  const toneToPill = (tone?: string) => {
-    const map: Record<string, string> = {
-      indigo: "pill--indigo",
-      emerald: "pill--emerald",
-      rose: "pill--rose",
-      amber: "pill--amber",
-      violet: "pill--violet",
-      cyan: "pill--cyan",
-    };
-    return map[tone ?? ""] ?? "pill--indigo";
+  const toneToPillStyle = (tone?: string) => {
+    const resolved = resolvePaletteColor(tone, tonePalette) ?? FALLBACK_TONE_COLOR;
+    return { "--tone-color": resolved } as CSSProperties;
   };
 
   if (user === undefined) {
@@ -148,7 +145,7 @@ export default function Dashboard() {
               <ul className="grid gap-2">
                 {todaysEvents.length === 0 && <li className="text-white/60 text-sm">No events today</li>}
                 {todaysEvents.map((task) => (
-                  <li key={task.id} className={`pill ${toneToPill(task.tone)}`}>
+                  <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
                     <span>{task.title}</span>
                     <span className="pill-time">
                       <Clock className="inline h-3 w-3 mr-1" />
@@ -173,6 +170,7 @@ export default function Dashboard() {
                     monthCursor={visibleMonth}
                     onMonthChange={handleMonthChange}
                     tasks={visibleTasks}
+                    tonePalette={tonePalette}
                     isLoading={priorityCalendarLoading}
                   />
                 ) : (
@@ -199,7 +197,7 @@ export default function Dashboard() {
               <ul className="grid gap-2">
                 {importantEvents.length === 0 && <li className="text-white/60 text-sm">No highlighted tasks</li>}
                 {importantEvents.map((task) => (
-                  <li key={task.id} className={`pill ${toneToPill(task.tone)}`}>
+                  <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
                     <span>{task.title}</span>
                     <span className="pill-time">
                       {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -218,7 +216,7 @@ export default function Dashboard() {
               <ul className="grid gap-2">
                 {upcomingEvents.length === 0 && <li className="text-white/60 text-sm">Nothing upcoming</li>}
                 {upcomingEvents.map((task) => (
-                  <li key={task.id} className={`pill ${toneToPill(task.tone)}`}>
+                  <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
                     <span>{task.title}</span>
                     <span className="pill-time">
                       {task.start.toLocaleDateString([], { weekday: "short" })}{" "}

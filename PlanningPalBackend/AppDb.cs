@@ -62,12 +62,14 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 
             var colors = new[]
             {
-                new DbColorModels.Color { Id = Guid.Parse("7BEF02CD-6F80-4AF1-9B5E-4273801B7460"), Slug = "indigo", Name = "Indigo", Hex = "#6366F1", IsDefault = true },
-                new DbColorModels.Color { Id = Guid.Parse("0A8D0C9E-6C07-4D84-BA27-A65F0F97A5F9"), Slug = "emerald", Name = "Emerald", Hex = "#34D399", IsDefault = true },
-                new DbColorModels.Color { Id = Guid.Parse("D0E93E27-76CB-47C1-85BC-13D51D74C541"), Slug = "rose", Name = "Rose", Hex = "#FB7185", IsDefault = true },
-                new DbColorModels.Color { Id = Guid.Parse("CFF34C3B-1DD7-4EC8-B2DD-9A8E717AA9BB"), Slug = "amber", Name = "Amber", Hex = "#FBBF24", IsDefault = false },
-                new DbColorModels.Color { Id = Guid.Parse("6A7E3D54-DF63-4B96-B2E1-1CDE1D6B0FF5"), Slug = "violet", Name = "Violet", Hex = "#A78BFA", IsDefault = false },
-                new DbColorModels.Color { Id = Guid.Parse("5C6B7F60-816C-4DF0-A1AF-086FE6D85A0A"), Slug = "cyan", Name = "Cyan", Hex = "#22D3EE", IsDefault = false },
+                new DbColorModels.Color { Id = Guid.Parse("69DEA73E-DA5E-44FB-A0E5-2CAFDF04B4D0"), Slug = "red",    Name = "Red",    Hex = "#EF4444", IsDefault = false },
+                new DbColorModels.Color { Id = Guid.Parse("9E4A2FAF-145C-4990-96A2-333DE37FE56A"), Slug = "blue",   Name = "Blue",   Hex = "#3B82F6", IsDefault = true },
+                new DbColorModels.Color { Id = Guid.Parse("FE2A59B9-88F5-43DF-9CF7-3378E796DF9F"), Slug = "purple", Name = "Purple", Hex = "#8B5CF6", IsDefault = false },
+                new DbColorModels.Color { Id = Guid.Parse("4E273274-AF5E-4828-9847-71ACA4364A2C"), Slug = "green",  Name = "Green",  Hex = "#10B981", IsDefault = false },
+                new DbColorModels.Color { Id = Guid.Parse("8A2788DA-740A-446C-B8D4-80AC910DF818"), Slug = "yellow", Name = "Yellow", Hex = "#FACC15", IsDefault = false },
+                new DbColorModels.Color { Id = Guid.Parse("BBD16CCC-8897-4CB4-A2D6-21616EBDA2B7"), Slug = "orange", Name = "Orange", Hex = "#F97316", IsDefault = false },
+                new DbColorModels.Color { Id = Guid.Parse("ED8F2D8B-53F1-4991-AA10-DE85B06EA979"), Slug = "pink",   Name = "Pink",   Hex = "#EC4899", IsDefault = false },
+                new DbColorModels.Color { Id = Guid.Parse("031A9120-DD36-4B1A-BBD7-E2D46185FF62"), Slug = "cyan",   Name = "Cyan",   Hex = "#06B6D4", IsDefault = false },
             };
 
             e.HasData(colors);

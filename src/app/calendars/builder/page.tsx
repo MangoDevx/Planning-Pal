@@ -15,6 +15,7 @@ import { saveCalendar } from "@/lib/api/calendars";
 import { CalendarTask, taskDtoToCalendarTask } from "@/lib/types/calendar";
 import type { Label } from "@/lib/types/labels";
 import SideRail from "@/app/components/SideRail";
+import { buildTonePalette } from "@/lib/utils/colorPalette";
 
 /* --- Mobile side-rail substitute (same pattern as dashboard) --- */
 function MobileTools() {
@@ -145,6 +146,7 @@ export default function CalendarBuilderPage() {
     updateLabel,
     deleteLabel,
   } = useLabels();
+  const tonePalette = useMemo(() => buildTonePalette(colors), [colors]);
 
   useEffect(() => {
     if (!calendarId) {
@@ -333,6 +335,7 @@ export default function CalendarBuilderPage() {
                   monthCursor={cursor}
                   onMonthChange={handleMonthChange}
                   tasks={visibleTasks}
+                  tonePalette={tonePalette}
                   isLoading={isFetchingCalendar}
                   allowTaskActions
                   onAddTask={handleAddTask}

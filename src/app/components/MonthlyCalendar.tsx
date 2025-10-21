@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ArrowBigLeft, ArrowBigRight, Calendar as CalendarIcon, Pencil, Plus } from "lucide-react";
+import { useMemo, useState, type CSSProperties } from "react";
+import { ArrowBigLeft, ArrowBigRight, Calendar as CalendarIcon, Plus } from "lucide-react";
 import MonthPickerModal from "@/app/components/MonthPickerModal";
 import type { CalendarTask, Tone } from "@/lib/types/calendar";
+import { buildTonePalette, resolvePaletteColor, type TonePalette } from "@/lib/utils/colorPalette";
 
 type CalendarVariant = "dashboard" | "workspace";
 
@@ -11,6 +12,7 @@ export type MonthlyCalendarProps = {
   monthCursor: Date;
   onMonthChange: (next: Date) => void;
   tasks: CalendarTask[];
+  tonePalette?: Record<string, string>;
   variant?: CalendarVariant;
   isCompact?: boolean;
   isLoading?: boolean;
@@ -29,17 +31,19 @@ function startOfMonth(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }
 
-const toneClassMap: Record<string, string> = {
-  indigo: "from-indigo-500/20 to-indigo-400/10 text-indigo-100 ring-indigo-300/30",
-  emerald: "from-emerald-500/20 to-emerald-300/10 text-emerald-100 ring-emerald-300/30",
-  rose: "from-rose-500/20 to-rose-300/10 text-rose-100 ring-rose-300/30",
-  amber: "from-amber-500/20 to-amber-300/10 text-amber-100 ring-amber-300/30",
-  violet: "from-violet-500/20 to-violet-300/10 text-violet-100 ring-violet-300/30",
-  cyan: "from-cyan-500/20 to-cyan-300/10 text-cyan-100 ring-cyan-300/30",
-};
+type ToneLineStyle = CSSProperties & { ["--tone-color"]?: string };
 
-function toneToClasses(tone?: Tone) {
-  return tone ? toneClassMap[tone] ?? "from-white/5 to-white/10 text-white/80 ring-white/20" : "from-white/5 to-white/10 text-white/80 ring-white/20";
+const FALLBACK_TONE_CLASS = "border-white/25 text-white/80";
+
+function getTonePresentation(tone?: Tone, color?: string, palette?: TonePalette) {
+  const resolved = resolvePaletteColor(color, palette) ?? resolvePaletteColor(tone, palette);
+  if (resolved) {
+    return {
+      className: "tone-line",
+      style: { "--tone-color": resolved } as ToneLineStyle,
+    };
+  }
+  return { className: FALLBACK_TONE_CLASS, style: undefined };
 }
 
 function isoDate(d: Date) {
@@ -57,10 +61,20 @@ function timeLabel(d: Date) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+function dayHeaderLabel(d: Date) {
+  return d.toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export default function MonthlyCalendar({
   monthCursor,
   onMonthChange,
   tasks,
+  tonePalette,
   variant = "workspace",
   isCompact = false,
   isLoading = false,
@@ -69,6 +83,9 @@ export default function MonthlyCalendar({
   onEditTask,
 }: MonthlyCalendarProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [activeDay, setActiveDay] = useState<Date | null>(null);
+
+  const palette = useMemo(() => buildTonePalette([], tonePalette), [tonePalette]);
 
   const start = useMemo(() => startOfMonth(monthCursor), [monthCursor]);
   const gridStart = useMemo(() => {
@@ -101,11 +118,82 @@ export default function MonthlyCalendar({
     return grouped;
   }, [tasks]);
 
-const headerTextClass = isCompact ? "text-[12px]" : "text-sm";
+  const headerTextClass = isCompact ? "text-[12px]" : "text-sm";
 const baseCellClass = [
-  "relative transition border border-white/12",
+  "relative transition border border-white/12 overflow-hidden cursor-pointer",
+  "hover:border-accent/60 hover:bg-accent/10",
   variant === "dashboard" ? "min-h-[72px]" : "min-h-[110px]",
 ].join(" ");
+
+  const activeDayKey = activeDay ? isoDate(activeDay) : null;
+  const activeTasks = activeDayKey ? tasksByDay.get(activeDayKey) ?? [] : [];
+
+  if (activeDay) {
+    return (
+      <div className="flex h-full w-full flex-col">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveDay(null)}
+            className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm font-semibold text-white/80 hover:bg-white/10"
+          >
+            <ArrowBigLeft className="h-4 w-4" /> Back to month
+          </button>
+          <span className={`${headerTextClass} font-semibold text-white/90`}>{dayHeaderLabel(activeDay)}</span>
+          <div className="w-[120px]" />
+        </div>
+
+        <div className="mb-4 flex items-center justify-between gap-2 text-xs text-white/60">
+          <span>{activeTasks.length} {activeTasks.length === 1 ? "task" : "tasks"}</span>
+          {allowTaskActions && (
+            <button
+              type="button"
+              onClick={() => onAddTask?.(activeDay)}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add task
+            </button>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto rounded-2xl border border-white/12 bg-white/6 p-4 shadow-inner shadow-black/30">
+          {activeTasks.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-sm text-white/70">
+              No tasks scheduled for this day.
+            </div>
+          ) : (
+            <ul className="grid gap-2">
+              {activeTasks.map((task) => {
+                const { className: toneClassName, style: toneStyle } = getTonePresentation(task.tone, task.color, palette);
+                return (
+                  <li
+                    key={task.id}
+                    className="rounded-xl border border-white/10 bg-white/12 px-4 py-3 text-sm text-white/90 shadow-sm shadow-black/25"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className={`flex flex-col gap-1 border-l-2 pl-3 ${toneClassName}`} style={toneStyle}>
+                        <span className="text-xs font-semibold uppercase tracking-wide text-white/60">{timeLabel(task.start)}</span>
+                        <span className="text-base font-semibold text-white">{task.title}</span>
+                      </div>
+                      {allowTaskActions && (
+                        <button
+                          type="button"
+                          onClick={() => onEditTask?.(task)}
+                          className="rounded-lg border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/20"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`h-full w-full flex flex-col ${isCompact ? "text-[11px]" : "text-xs sm:text-[13px]"}`}>
@@ -158,7 +246,7 @@ const baseCellClass = [
 
       <div
         className={[
-          "relative min-h-0 flex-1 grid grid-cols-7 gap-pxp-px",
+          "relative min-h-0 flex-1 grid grid-cols-7 gap-px",
           weeks === 6 ? "grid-rows-[repeat(6,minmax(0,1fr))]" : "grid-rows-[repeat(5,minmax(0,1fr))]",
         ].join(" ")}
       >
@@ -170,6 +258,9 @@ const baseCellClass = [
           const inMonth = cellDate.getMonth() === start.getMonth();
           const isToday = key === todayKey;
           const items = inMonth ? tasksByDay.get(key) ?? [] : [];
+          const maxVisible = variant === "dashboard" ? 3 : 5;
+          const showMore = items.length > maxVisible;
+          const visibleItems = showMore ? items.slice(0, maxVisible - 1) : items;
 
           return (
             <div
@@ -181,6 +272,7 @@ const baseCellClass = [
                   : "",
                 inMonth ? (isToday ? "text-white" : "text-white/90") : "text-white/50 bg-white/5",
               ].filter(Boolean).join(" ")}
+              onClick={() => inMonth && setActiveDay(cellDate)}
             >
               <div className="absolute right-1 top-1 text-[10px] text-white/60 select-none">
                 {cellDate.getDate()}
@@ -189,7 +281,10 @@ const baseCellClass = [
               {allowTaskActions && inMonth && (
                 <button
                   type="button"
-                  onClick={() => onAddTask?.(cellDate)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onAddTask?.(cellDate);
+                  }}
                   className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-md bg-white/10 text-white/80 ring-1 ring-white/15 hover:bg-white/15"
                   aria-label={`Add task for ${cellDate.toLocaleDateString()}`}
                 >
@@ -197,42 +292,50 @@ const baseCellClass = [
                 </button>
               )}
 
-              {items.slice(0, variant === "dashboard" ? 2 : 4).map((task, index) => {
-                const baseOffset = allowTaskActions ? 28 : 20;
-                const gap = variant === "dashboard" ? 26 : 30;
-                const top = baseOffset + index * gap;
-                return (
-                  <div
-                    key={task.id}
-                    className={[
-                      "absolute left-1 right-1 z-10 flex items-center gap-1 rounded-md px-1.5 py-1",
-                      "bg-gradient-to-r ring-1 shadow-sm",
-                      toneToClasses(task.tone),
-                    ].join(" ")}
-                    style={{ top }}
-                    title={task.title}
-                  >
-                    {allowTaskActions ? (
-                      <button
-                        type="button"
-                        onClick={() => onEditTask?.(task)}
-                        className="grid h-4 w-4 place-items-center rounded bg-white/15 text-white/85 hover:bg-white/25"
-                        aria-label={`Edit ${task.title}`}
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </button>
-                    ) : (
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70" />
-                    )}
-                    <div className="flex min-w-0 flex-col">
-                      <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[10px] leading-[12px]">
-                        {task.title}
-                      </span>
-                      <span className="text-[9px] text-white/70">{timeLabel(task.start)}</span>
+              <div
+                className={`absolute inset-x-1 ${allowTaskActions ? "top-7" : "top-5"} bottom-1 flex flex-col gap-1 overflow-hidden`}
+              >
+                {visibleItems.map((task) => {
+                  const { className: itemToneClass, style: itemToneStyle } = getTonePresentation(task.tone, task.color, palette);
+                  return allowTaskActions ? (
+                    <button
+                      key={task.id}
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onEditTask?.(task);
+                      }}
+                      className={`flex items-center gap-2 truncate border-l-2 pl-2 text-left text-[11px] leading-tight ${itemToneClass} hover:bg-white/10 rounded-md py-0.5`}
+                      style={itemToneStyle}
+                      title={`${task.title} • ${timeLabel(task.start)}`}
+                    >
+                      <span className="truncate">{task.title}</span>
+                    </button>
+                  ) : (
+                    <div
+                      key={task.id}
+                      className={`flex items-center gap-2 truncate border-l-2 pl-2 text-[11px] leading-tight ${itemToneClass}`}
+                      style={itemToneStyle}
+                      title={`${task.title} • ${timeLabel(task.start)}`}
+                    >
+                      <span className="truncate">{task.title}</span>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+                {showMore && (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setActiveDay(cellDate);
+                    }}
+                    className="flex items-center justify-center rounded-md border border-white/15 bg-white/5 py-0.5 text-[11px] font-semibold text-white/70 hover:bg-white/10 hover:text-white"
+                    aria-label={`View all tasks for ${cellDate.toLocaleDateString()}`}
+                  >
+                    …
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

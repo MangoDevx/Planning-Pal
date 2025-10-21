@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Tone } from "@/lib/types/calendar";
+import { buildTonePalette, FALLBACK_TONE_COLOR, resolvePaletteColor } from "@/lib/utils/colorPalette";
 
 export type CalendarTaskFormValues = {
   title: string;
@@ -57,6 +58,7 @@ export default function CalendarTaskModal({
   const [managerError, setManagerError] = useState<string>();
   const [managerBusyId, setManagerBusyId] = useState<string | null>(null);
   const [creatingLabel, setCreatingLabel] = useState(false);
+  const palette = useMemo(() => buildTonePalette(colors), [colors]);
 
   const findColorById = (id?: string) => (id ? colors.find((color) => color.id === id) : undefined);
 
@@ -239,12 +241,20 @@ export default function CalendarTaskModal({
                 className="flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white/90 focus:outline-none focus:ring-2 focus:ring-accent/60"
               >
                 <option value="">No label</option>
-                {labels.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                    {` (${item.colorName ?? item.colorSlug})`}
-                  </option>
-                ))}
+                {labels.map((item) => {
+                  const resolved = item.colorHex ?? resolvePaletteColor(item.colorSlug, palette);
+                  const descriptor = item.colorName ?? item.colorSlug;
+                  return (
+                    <option
+                      key={item.id}
+                      value={item.id}
+                      style={resolved ? { color: resolved } : undefined}
+                    >
+                      {descriptor ? `● ${item.name}` : item.name}
+                      {descriptor ? ` (${descriptor})` : ""}
+                    </option>
+                  );
+                })}
               </select>
               <button
                 type="button"
@@ -368,6 +378,7 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
   const [drafts, setDrafts] = useState<Record<string, { name: string; colorId: string }>>({});
   const [newName, setNewName] = useState("");
   const [newColorId, setNewColorId] = useState(() => colors.find((color) => color.isDefault)?.id ?? colors[0]?.id ?? "");
+  const palette = useMemo(() => buildTonePalette(colors), [colors]);
 
   useEffect(() => {
     const entries = Object.fromEntries(
@@ -424,9 +435,20 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
     setNewColorId(defaultColor?.id ?? "");
   };
 
+  const newColorPreview =
+    colors.find((color) => color.id === newColorId)?.hex ??
+    FALLBACK_TONE_COLOR;
+
   return (
-    <div className="absolute inset-0 z-[80] flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-lg rounded-2xl glass glass-border p-5 text-white/90 space-y-4">
+    <div className="absolute inset-0 z-[80] flex items-center justify-center bg-black/75 backdrop-blur-xl p-4">
+      <div
+        className="relative w-full max-w-lg rounded-3xl border border-white/12 bg-white/8 text-white/90 shadow-[0_18px_46px_rgba(8,12,32,0.38)] backdrop-blur-2xl p-6 space-y-4"
+        style={{
+          background:
+            "linear-gradient(150deg, rgba(255,255,255,0.08) 0%, rgba(37,99,235,0.15) 45%, rgba(15,118,110,0.12) 100%)",
+        }}
+      >
+        <span className="pointer-events-none absolute inset-x-8 top-0 h-px rounded-full bg-gradient-to-r from-transparent via-white/45 to-transparent opacity-80" />
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-semibold">Manage labels</h3>
@@ -449,8 +471,15 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
             const draft = drafts[label.id] ?? { name: label.name, colorId: label.colorId };
             const isDirty = draft.name.trim() !== label.name || draft.colorId !== label.colorId;
             const disabled = busyId === label.id;
+            const resolvedColor =
+              label.colorHex ??
+              resolvePaletteColor(label.colorSlug, palette) ??
+              FALLBACK_TONE_COLOR;
+            const accentStyle = resolvedColor
+              ? { borderLeft: `4px solid ${resolvedColor}`, boxShadow: `inset 4px 0 12px -8px ${resolvedColor}55` }
+              : undefined;
             return (
-              <div key={label.id} className="rounded-xl border border-white/15 bg-white/5 p-3">
+              <div key={label.id} className="rounded-xl border border-white/15 bg-white/5 p-3" style={accentStyle}>
                 <div className="grid gap-2 text-sm">
                   <label className="grid gap-1">
                     <span className="text-[11px] uppercase tracking-wide text-white/50">Label name</span>
@@ -464,7 +493,7 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
                   </label>
                   <label className="grid gap-1">
                     <span className="text-[11px] uppercase tracking-wide text-white/50">Color</span>
-                  <select
+                    <select
                       value={draft.colorId}
                       onChange={(event) =>
                         setDrafts((prev) => ({ ...prev, [label.id]: { ...draft, colorId: event.target.value } }))
@@ -478,6 +507,10 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
                         </option>
                       ))}
                     </select>
+                    <div className="flex items-center gap-2 text-xs text-white/60">
+                      <span className="h-3 w-3 rounded-full border border-white/25" style={{ backgroundColor: resolvedColor }} />
+                      <span>{label.colorName ?? label.colorSlug ?? "Unassigned"}</span>
+                    </div>
                   </label>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
@@ -528,6 +561,10 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
                 </option>
               ))}
             </select>
+            <div className="flex items-center gap-2 text-xs text-white/60">
+              <span className="h-3 w-3 rounded-full border border-white/25" style={{ backgroundColor: newColorPreview }} />
+              <span>{colors.find((color) => color.id === newColorId)?.name ?? "None"}</span>
+            </div>
           </label>
           <button
             type="submit"

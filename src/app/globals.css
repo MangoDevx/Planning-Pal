@@ -167,29 +167,24 @@
     @apply text-xs opacity-80;
   }
 
-  .pill--emerald {
-    border-color: color-mix(in oklch, var(--mint) 60%, transparent);
+  .tone-line {
+    border-left-color: color-mix(in oklch, var(--tone-color, #94a3b8) 75%, transparent);
+    color: color-mix(in oklch, var(--tone-color, #94a3b8) 38%, white);
   }
 
-  .pill--indigo {
-    border-color: color-mix(in oklch, var(--sky) 60%, transparent);
+  .tone-line:hover {
+    color: color-mix(in oklch, var(--tone-color, #94a3b8) 52%, white);
   }
 
-  .pill--rose {
-    border-color: color-mix(in oklch, var(--rose) 60%, transparent);
+  .tone-pill {
+    border-color: color-mix(in oklch, var(--tone-color, #94a3b8) 55%, transparent);
+    color: color-mix(in oklch, var(--tone-color, #94a3b8) 25%, white);
   }
 
-  .pill--amber {
-    border-color: color-mix(in oklch, var(--amber) 60%, transparent);
+  .tone-pill .pill-time {
+    color: color-mix(in oklch, var(--tone-color, #94a3b8) 20%, white);
   }
 
-  .pill--violet {
-    border-color: color-mix(in oklch, var(--violet) 60%, transparent);
-  }
-
-  .pill--cyan {
-    border-color: color-mix(in oklch, var(--cyan) 60%, transparent);
-  }
 }
 
 

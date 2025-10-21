@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import DashboardCard from "@/app/components/DashboardCard";
 import { useNotes } from "@/lib/hooks/useNotes";
 import { useColors } from "@/lib/hooks/useColors";
 import type { Note } from "@/lib/types/notes";
+import { buildTonePalette, FALLBACK_TONE_COLOR, resolvePaletteColor } from "@/lib/utils/colorPalette";
 
 type NotesCardProps = {
   className?: string;
@@ -52,6 +53,7 @@ export default function NotesCard({ className = "", cardClassName = "" }: NotesC
   const { activeNotes, isLoading, error, createNote, updateNote, deleteNote } = useNotes();
   const [modal, setModal] = useState<NoteModalState | null>(null);
   const [modalError, setModalError] = useState<string>();
+  const palette = useMemo(() => buildTonePalette(colors), [colors]);
 
   const notesToDisplay = activeNotes;
 
@@ -117,9 +119,13 @@ export default function NotesCard({ className = "", cardClassName = "" }: NotesC
 
       <ul className="flex-1 space-y-2 overflow-y-auto pr-1">
         {notesToDisplay.map((note) => {
-          const accentStyle = note.colorHex
+          const resolvedColor =
+            note.colorHex ??
+            resolvePaletteColor(note.colorSlug, palette);
+          const accentStyle = resolvedColor
             ? {
-                borderLeft: `4px solid ${note.colorHex}`,
+                borderLeft: `4px solid ${resolvedColor}`,
+                boxShadow: `inset 4px 0 12px -6px ${resolvedColor}50`,
               }
             : undefined;
           return (
@@ -209,6 +215,7 @@ function NoteModal({ open, mode, note, colors, error, onClose, onSubmit, onDelet
   const [mounted, setMounted] = useState(false);
 
   const colorOptions = colors;
+  const palette = useMemo(() => buildTonePalette(colors), [colors]);
 
   const prepareForm = (target?: Note) => {
     if (!target) {
@@ -256,6 +263,14 @@ function NoteModal({ open, mode, note, colors, error, onClose, onSubmit, onDelet
       setSubmitting(false);
     }
   };
+
+  const selectedColorHex =
+    colorOptions.find((color) => color.id === form.colorId)?.hex ??
+    (mode === "edit" ? note?.colorHex ?? resolvePaletteColor(note?.colorSlug, palette) : undefined) ??
+    FALLBACK_TONE_COLOR;
+  const selectedColorLabel =
+    colorOptions.find((color) => color.id === form.colorId)?.name ??
+    (mode === "edit" ? note?.colorName ?? note?.colorSlug ?? "None" : "None");
 
   return createPortal(
     <div className="fixed inset-0 z-[80] grid place-items-center bg-black/80 backdrop-blur-sm p-4">
@@ -306,11 +321,15 @@ function NoteModal({ open, mode, note, colors, error, onClose, onSubmit, onDelet
             >
               <option value="">No color</option>
               {colorOptions.map((color) => (
-                <option key={color.id} value={color.id}>
-                  {color.name}
+                <option key={color.id} value={color.id} style={{ color: color.hex }}>
+                  ● {color.name}
                 </option>
               ))}
             </select>
+            <div className="flex items-center gap-2 text-xs text-white/60">
+              <span className="h-3 w-3 rounded-full border border-white/25" style={{ backgroundColor: selectedColorHex }} />
+              <span>{selectedColorLabel}</span>
+            </div>
           </label>
 
           <label className="grid gap-1">
