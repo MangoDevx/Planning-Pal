@@ -258,7 +258,7 @@ function NoteModal({ open, mode, note, colors, error, onClose, onSubmit, onDelet
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/85 p-4">
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/80 backdrop-blur-sm p-4">
       <form onSubmit={onSubmitInternal} className="w-full max-w-md rounded-2xl glass glass-border p-5 space-y-4 text-white/90">
         <header className="flex items-center justify-between">
           <div>

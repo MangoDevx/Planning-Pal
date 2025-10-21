@@ -174,7 +174,7 @@ export default function CalendarTaskModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
       <form
         onSubmit={handleSubmit}
         className="w-full max-w-md rounded-2xl glass glass-border p-5 space-y-4 text-white/90"
