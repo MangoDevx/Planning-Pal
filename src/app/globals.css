@@ -96,14 +96,12 @@
     background: color-mix(in oklch, white 80%, transparent);
     border-color: color-mix(in oklch, white 35%, transparent);
     box-shadow: 0 18px 40px rgba(0, 0, 0, .28);
-    backdrop-filter: blur(22px);
   }
 
   /* Chips */
   .glass-pill {
     @apply inline-flex items-center rounded-full px-3 py-1 ring-1;
     background: color-mix(in oklch, white 15%, transparent);
-    backdrop-filter: blur(6px);
     --tw-ring-color: color-mix(in oklch, white 25%, transparent);
   }
 
@@ -115,7 +113,7 @@
 
   .glass {
     background: color-mix(in oklch, white 8%, transparent);
-    backdrop-filter: blur(8px);
+    background-clip: padding-box;
   }
 
   .glass-border {
@@ -127,7 +125,6 @@
   .hello-slim {
     @apply rounded-2xl h-14 px-4 flex items-center justify-between border;
     background: color-mix(in oklch, white 8%, transparent);
-    backdrop-filter: blur(8px);
     border-color: color-mix(in oklch, white 12%, transparent);
   }
 
@@ -137,20 +134,18 @@
   }
 
   /* Metric / info blocks used on dashboard */
-  .metric {
-    @apply border rounded-xl px-4 py-3 text-white/90 shadow;
-    background: color-mix(in oklch, white 8%, transparent);
-    border-color: color-mix(in oklch, white 12%, transparent);
-    backdrop-filter: blur(8px);
-  }
+.metric {
+  @apply border rounded-xl px-4 py-3 text-white/90 shadow;
+  background: color-mix(in oklch, white 8%, transparent);
+  border-color: color-mix(in oklch, white 12%, transparent);
+}
 
-  /* Dashboard side panel + buttons */
-  .dash-side {
-    @apply rounded-2xl p-3 text-white/85 border shadow;
-    background: color-mix(in oklch, white 7%, transparent);
-    border-color: color-mix(in oklch, white 12%, transparent);
-    backdrop-filter: blur(8px);
-  }
+/* Dashboard side panel + buttons */
+.dash-side {
+  @apply rounded-2xl p-3 text-white/85 border shadow;
+  background: color-mix(in oklch, white 7%, transparent);
+  border-color: color-mix(in oklch, white 12%, transparent);
+}
 
   .dash-btn {
     @apply flex items-center gap-2 rounded-xl px-3 py-2.5 transition;
@@ -235,7 +230,7 @@
 }
 
 .card-float:hover {
-  transform: translateY(-6px) scale(1.01);
+  transform: translateY(-6px);
 }
 
 /* route slide (optional hook) */

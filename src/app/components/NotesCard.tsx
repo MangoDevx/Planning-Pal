@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import DashboardCard from "@/app/components/DashboardCard";
 import { useNotes } from "@/lib/hooks/useNotes";
@@ -87,15 +88,15 @@ export default function NotesCard({ className = "", cardClassName = "" }: NotesC
       bodyClassName="flex-1 flex flex-col gap-3 min-h-0"
     >
       <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={startCreate}
-          className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/20"
-        >
-          <Plus className="h-4 w-4" />
-          Add note
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={startCreate}
+            className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/15"
+          >
+            <Plus className="h-4 w-4" />
+            Add note
+          </button>
+        </div>
 
       {isLoading && (
         <div className="flex flex-1 items-center justify-center text-sm text-white/70">
@@ -144,7 +145,7 @@ export default function NotesCard({ className = "", cardClassName = "" }: NotesC
                   <button
                     type="button"
                     onClick={() => startEdit(note)}
-                    className="rounded-lg border border-white/15 bg-white/5 p-2 text-white/70 hover:bg-white/15"
+                  className="rounded-lg border border-white/15 bg-white/5 p-2 text-white/70 hover:bg-white/10"
                     aria-label="Edit note"
                   >
                     <Pencil className="h-4 w-4" />
@@ -152,7 +153,7 @@ export default function NotesCard({ className = "", cardClassName = "" }: NotesC
                   <button
                     type="button"
                     onClick={() => handleDelete(note)}
-                    className="rounded-lg border border-white/15 bg-white/5 p-2 text-white/60 hover:bg-rose-500/40 hover:text-white"
+                  className="rounded-lg border border-white/15 bg-white/5 p-2 text-white/60 hover:bg-rose-500/30 hover:text-white"
                     aria-label="Delete note"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -205,6 +206,7 @@ type NoteModalProps = {
 function NoteModal({ open, mode, note, colors, error, onClose, onSubmit, onDelete }: NoteModalProps) {
   const [form, setForm] = useState<NoteFormValues>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   const colorOptions = colors;
 
@@ -223,12 +225,18 @@ function NoteModal({ open, mode, note, colors, error, onClose, onSubmit, onDelet
   };
 
   useEffect(() => {
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     setForm(prepareForm(mode === "edit" ? note : undefined));
     setSubmitting(false);
   }, [open, mode, note]);
 
   if (!open) return null;
+  if (!mounted) return null;
 
   const onSubmitInternal = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -249,8 +257,8 @@ function NoteModal({ open, mode, note, colors, error, onClose, onSubmit, onDelet
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/85 p-4">
       <form onSubmit={onSubmitInternal} className="w-full max-w-md rounded-2xl glass glass-border p-5 space-y-4 text-white/90">
         <header className="flex items-center justify-between">
           <div>
@@ -346,6 +354,7 @@ function NoteModal({ open, mode, note, colors, error, onClose, onSubmit, onDelet
           </button>
         </footer>
       </form>
-    </div>
+    </div>,
+    document.body
   );
 }
