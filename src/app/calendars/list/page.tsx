@@ -10,7 +10,6 @@ import {
   Share2,
   X,
 } from "lucide-react";
-import Navbar from "@/app/components/Navbar";
 import SideRail from "@/app/components/SideRail";
 import CalendarSummaryCard from "@/app/components/CalendarSummaryCard";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
@@ -24,7 +23,7 @@ type FeedbackState = { kind: "success" | "error"; message: string } | null;
 function MobileTools() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="md:hidden sticky top-[76px] z-40 mx-auto w-[min(1500px,96%)]">
+    <div className="md:hidden sticky top-10 z-40 mx-auto w-[min(1500px,96%)]">
       <div className="glass glass-border rounded-xl px-3 py-2 flex items-center justify-between">
         <span className="text-sm font-semibold text-white/90">Calendars</span>
         <button
@@ -234,11 +233,8 @@ export default function CalendarsListPage() {
 
   if (user === undefined) {
     return (
-      <main className="landing-dark min-h-screen flex flex-col">
-        <div className="pt-3">
-          <Navbar />
-        </div>
-        <section className="mx-auto w-[min(1500px,96%)] flex-1 py-4">
+      <main className="landing-dark min-h-screen flex flex-col pb-8">
+        <section className="mx-auto w-[min(1500px,96%)] flex-1 pt-12 pb-8">
           <div className="grid h-full gap-4 md:grid-cols-[auto_minmax(0,1fr)] items-start">
             <div className="hidden md:block w-[260px] self-stretch dash-side rounded-2xl p-3">
               <div className="space-y-3">
@@ -285,12 +281,9 @@ export default function CalendarsListPage() {
   }
 
   return (
-    <main className="landing-dark min-h-screen flex flex-col">
-      <div className="pt-3">
-        <Navbar />
-      </div>
+    <main className="landing-dark min-h-screen flex flex-col pb-8">
       <MobileTools />
-      <section className="mx-auto w-[min(1500px,96%)] flex-1 py-4">
+      <section className="mx-auto w-[min(1500px,96%)] flex-1 pt-12 pb-8">
         <div className="grid h-full gap-4 md:grid-cols-[auto_minmax(0,1fr)] items-start">
           <SideRail />
 

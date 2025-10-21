@@ -4,7 +4,6 @@ import { Suspense, useEffect, useMemo, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save, ChevronRight, MessageCircle, LayoutDashboard } from "lucide-react";
-import Navbar from "@/app/components/Navbar";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import CalendarTaskModal, { CalendarTaskFormValues } from "@/app/components/CalendarTaskModal";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
@@ -41,7 +40,7 @@ const getInitials = (name: string) => {
 function MobileTools() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="md:hidden sticky top-[76px] z-40 mx-auto w-[min(1500px,96%)]">
+    <div className="md:hidden sticky top-10 z-40 mx-auto w-[min(1800px,96%)]">
       <div className="glass glass-border rounded-2xl px-3 py-2 flex items-center justify-between w-full">
         <span className="text-sm font-semibold text-white/90">Tools</span>
         <button
@@ -126,7 +125,6 @@ function sortByStart(a: CalendarTask, b: CalendarTask) {
 function BuilderLoadingScaffold() {
   return (
     <main className="landing-dark min-h-svh">
-      <div className="pt-3"><Navbar /></div>
       <section className="site-container py-10">
         <div className="glass glass-border rounded-2xl p-6 max-w-md">
           <div className="h-6 w-40 bg-white/15 rounded animate-pulse mb-3" />
@@ -320,12 +318,11 @@ function CalendarBuilderPageInner() {
   }
 
   return (
-    <main className="landing-dark min-h-svh">
-      <div className="pt-3"><Navbar /></div>
+    <main className="landing-dark min-h-svh pb-8">
       <MobileTools />
 
-      <section className="mx-auto w-[min(1500px,96%)] pt-4 pb-6">
-        <div className={`grid gap-4 ${layoutColumns} items-stretch min-h-[calc(100svh-140px)]`}>
+      <section className="mx-auto w-[min(1800px,96%)] pt-12 pb-12">
+        <div className={`grid gap-5 ${layoutColumns} items-stretch min-h-[calc(100svh-160px)]`}>
           <SideRail />
 
           <div className="min-h-0 flex flex-col gap-4">
