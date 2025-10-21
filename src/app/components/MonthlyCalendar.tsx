@@ -171,9 +171,9 @@ const baseCellClass = [
                     className="rounded-xl border border-white/10 bg-white/12 px-4 py-3 text-sm text-white/90 shadow-sm shadow-black/25"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className={`flex flex-col gap-1 border-l-2 pl-3 ${toneClassName}`} style={toneStyle}>
-                        <span className="text-xs font-semibold uppercase tracking-wide text-white/60">{timeLabel(task.start)}</span>
-                        <span className="text-base font-semibold text-white">{task.title}</span>
+                      <div className={`flex flex-col gap-1 rounded-lg px-3 py-2 ${toneClassName}`} style={toneStyle}>
+                        <span className="text-xs font-semibold uppercase tracking-wide">{timeLabel(task.start)}</span>
+                        <span className="text-base font-semibold text-white/95">{task.title}</span>
                       </div>
                       {allowTaskActions && (
                         <button
@@ -305,7 +305,7 @@ const baseCellClass = [
                         event.stopPropagation();
                         onEditTask?.(task);
                       }}
-                      className={`flex items-center gap-2 truncate border-l-2 pl-2 text-left text-[11px] leading-tight ${itemToneClass} hover:bg-white/10 rounded-md py-0.5`}
+                      className={`flex items-center gap-2 truncate text-left text-[11px] leading-tight rounded-lg px-2.5 py-1 ${itemToneClass} transition`}
                       style={itemToneStyle}
                       title={`${task.title} • ${timeLabel(task.start)}`}
                     >
@@ -314,7 +314,7 @@ const baseCellClass = [
                   ) : (
                     <div
                       key={task.id}
-                      className={`flex items-center gap-2 truncate border-l-2 pl-2 text-[11px] leading-tight ${itemToneClass}`}
+                      className={`flex items-center gap-2 truncate text-[11px] leading-tight rounded-lg px-2.5 py-1 ${itemToneClass}`}
                       style={itemToneStyle}
                       title={`${task.title} • ${timeLabel(task.start)}`}
                     >

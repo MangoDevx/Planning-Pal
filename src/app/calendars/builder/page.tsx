@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, FormEvent } from "react";
+import { Suspense, useEffect, useMemo, useState, useRef, FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save, ChevronRight, MessageCircle, LayoutDashboard } from "lucide-react";
@@ -21,6 +21,15 @@ type PresenceParticipant = {
   name: string;
   avatarUrl?: string | null;
   accent: string;
+};
+
+type ChatMessageDto = {
+  UserID: string;
+  User: string;
+  AvatarUrl?: string | null;
+  CalendarID: string;
+  TimeSent: string;
+  Content: string;
 };
 
 // Placeholder presence data while SignalR presence wiring is in progress.
@@ -122,6 +131,12 @@ function sortByStart(a: CalendarTask, b: CalendarTask) {
   return +a.start - +b.start;
 }
 
+const formatMessageTimestamp = (iso: string) => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+};
+
 function BuilderLoadingScaffold() {
   return (
     <main className="landing-dark min-h-svh">
@@ -162,7 +177,8 @@ function CalendarBuilderPageInner() {
   const [saveError, setSaveError] = useState<string>();
   const [chatOpen, setChatOpen] = useState(true);
   const [chatDraft, setChatDraft] = useState("");
-  const [chatMessages, setChatMessages] = useState<string[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessageDto[]>([]);
+  const chatSeeded = useRef(false);
 
   const presenceParticipants = useMemo<PresenceParticipant[]>(() => {
     // TODO: Replace with live presence updates from SignalR once calendar sessions broadcast participant state.
@@ -311,6 +327,31 @@ function CalendarBuilderPageInner() {
     });
   }, [labels, labelsLoading]);
 
+  useEffect(() => {
+    if (chatSeeded.current) return;
+    if (!user) return;
+    // TODO: Replace seeded chat messages with real data once chat persistence is implemented.
+    const now = new Date();
+    const otherUser: ChatMessageDto = {
+      UserID: "team-42",
+      User: "Jordan Lee",
+      AvatarUrl: null,
+      CalendarID: calendarId ?? "local-draft",
+      TimeSent: new Date(now.getTime() - 5 * 60 * 1000).toISOString(),
+      Content: "Morning! Dropped in the updated marketing milestones—feel free to tweak if they look off.",
+    };
+    const selfMessage: ChatMessageDto = {
+      UserID: user.id ?? "anonymous",
+      User: user.name ?? "You",
+      AvatarUrl: user.avatarUrl ?? null,
+      CalendarID: calendarId ?? "local-draft",
+      TimeSent: new Date(now.getTime() - 2 * 60 * 1000).toISOString(),
+      Content: "Perfect, thanks! I’m adding the product launch tasks now so we can review timelines.",
+    };
+    setChatMessages([otherUser, selfMessage]);
+    chatSeeded.current = true;
+  }, [user, calendarId]);
+
   // loading state remains
   if (user === undefined) {
     return <BuilderLoadingScaffold />;
@@ -456,11 +497,38 @@ function CalendarBuilderPageInner() {
                     No messages yet. When teammates join, this space will keep track of your planning conversation.
                   </p>
                 ) : (
-                  chatMessages.map((message, index) => (
-                    <div key={index} className="rounded-xl bg-white/10 px-3 py-2 text-xs text-white/85">
-                      {message}
-                    </div>
-                  ))
+                  chatMessages.map((message) => {
+                    const hasAvatar = Boolean(message.AvatarUrl);
+                    const initials = getInitials(message.User);
+                    const isSelf = user?.id ? message.UserID === user.id : false;
+                    const timestamp = formatMessageTimestamp(message.TimeSent);
+                    const avatar = (
+                      <span
+                        className={`inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ring-1 ring-white/15 bg-white/10 text-[11px] font-semibold text-white aspect-square ${hasAvatar ? "bg-cover bg-center bg-no-repeat" : ""}`}
+                        style={hasAvatar ? { backgroundImage: `url(${message.AvatarUrl ?? ""})` } : undefined}
+                        title={message.User}
+                      >
+                        {!hasAvatar && initials}
+                      </span>
+                    );
+
+                    return (
+                      <div key={`${message.UserID}-${message.TimeSent}`} className={`flex px-1 ${isSelf ? "justify-end" : "justify-start"}`}>
+                        <div className={`flex max-w-[92%] flex-col gap-1 ${isSelf ? "items-end text-right" : "items-start text-left"}`}>
+                          <div className="flex items-center gap-3">
+                            {!isSelf && avatar}
+                            <div
+                              className={`w-fit rounded-3xl px-4 py-2 text-xs ${isSelf ? "bg-emerald-400/80 text-emerald-950 ml-8" : "bg-white/10 text-white/90 mr-8"}`}
+                            >
+                              {message.Content}
+                            </div>
+                            {isSelf && avatar}
+                          </div>
+                          <time className={`text-[11px] text-white/50 ${isSelf ? "pr-8" : "pl-8"}`}>{timestamp}</time>
+                        </div>
+                      </div>
+                    );
+                  })
                 )}
               </div>
 
@@ -470,7 +538,18 @@ function CalendarBuilderPageInner() {
                   event.preventDefault();
                   const trimmed = chatDraft.trim();
                   if (!trimmed) return;
-                  setChatMessages((prev) => [...prev, trimmed]);
+                  const nowIso = new Date().toISOString();
+                  const currentUserName = user?.name ?? "You";
+                  const calendarKey = calendarId ?? "local-draft";
+                  const dto: ChatMessageDto = {
+                    UserID: user?.id ?? "anonymous",
+                    User: currentUserName,
+                    AvatarUrl: user?.avatarUrl ?? null,
+                    CalendarID: calendarKey,
+                    TimeSent: nowIso,
+                    Content: trimmed,
+                  };
+                  setChatMessages((prev) => [...prev, dto]);
                   setChatDraft("");
                 }}
               >

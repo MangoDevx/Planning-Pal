@@ -168,12 +168,15 @@
   }
 
   .tone-line {
-    border-left-color: color-mix(in oklch, var(--tone-color, #94a3b8) 75%, transparent);
-    color: color-mix(in oklch, var(--tone-color, #94a3b8) 38%, white);
+    @apply rounded-lg;
+    background: color-mix(in oklch, var(--tone-color, #94a3b8) 28%, transparent);
+    border: 1px solid color-mix(in oklch, var(--tone-color, #94a3b8) 38%, transparent);
+    color: color-mix(in oklch, white 88%, var(--tone-color, #94a3b8) 12%);
   }
 
   .tone-line:hover {
-    color: color-mix(in oklch, var(--tone-color, #94a3b8) 52%, white);
+    background: color-mix(in oklch, var(--tone-color, #94a3b8) 36%, transparent);
+    color: color-mix(in oklch, white 92%, var(--tone-color, #94a3b8) 12%);
   }
 
   .tone-pill {
