@@ -2,14 +2,13 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace PlanningPalBackend.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public sealed class AuthController(IDbContextFactory<AppDb> dbFactory) : ControllerBase
+public sealed class AuthController : ControllerBase
 {
     [HttpGet("login")]
     public IActionResult Login([FromQuery] string returnUrl = "/")
