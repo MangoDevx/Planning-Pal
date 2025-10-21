@@ -45,6 +45,25 @@ public static class ClientDtos
 
     public sealed record CalendarListDto(Guid UserID, IReadOnlyCollection<CalendarDto> Calendars);
 
+    public sealed record NoteDto(
+        Guid Id,
+        Guid UserId,
+        string Title,
+        string Body,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? UpdatedAt,
+        DateTimeOffset? ExpiresAt);
+
+    public sealed record CreateNoteRequest(
+        string Title,
+        string Body,
+        DateTimeOffset? ExpiresAt);
+
+    public sealed record UpdateNoteRequest(
+        string? Title,
+        string? Body,
+        DateTimeOffset? ExpiresAt);
+
     public static CalendarDto ToCalendarDto(DbCalendarModels.Calendar calendar)
     {
         var tasks = calendar.Tasks
@@ -68,5 +87,17 @@ public static class ClientDtos
             calendar.Name,
             calendar.IsPriority,
             tasks);
+    }
+
+    public static NoteDto ToNoteDto(DbNoteModels.Note note)
+    {
+        return new NoteDto(
+            note.Id,
+            note.UserId,
+            note.Title,
+            note.Body,
+            note.CreatedAt,
+            note.UpdatedAt,
+            note.ExpiresAt);
     }
 }

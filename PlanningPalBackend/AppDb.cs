@@ -8,6 +8,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<DbAuthModels.User> Users => Set<DbAuthModels.User>();
     public DbSet<DbCalendarModels.Calendar> Calendars => Set<DbCalendarModels.Calendar>();
     public DbSet<DbCalendarModels.CalendarTask> CalendarTasks => Set<DbCalendarModels.CalendarTask>();
+    public DbSet<DbNoteModels.Note> Notes => Set<DbNoteModels.Note>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -30,6 +31,14 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.HasKey(t => t.Id);
             e.HasIndex(t => new { t.CalendarId, t.Time });
+        });
+
+        b.Entity<DbNoteModels.Note>(e =>
+        {
+            e.HasKey(n => n.Id);
+            e.HasIndex(n => new { n.UserId, n.CreatedAt });
+            e.Property(n => n.Title).HasMaxLength(160);
+            e.Property(n => n.Body).HasMaxLength(2000);
         });
     }
 }

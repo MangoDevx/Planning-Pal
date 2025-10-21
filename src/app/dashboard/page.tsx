@@ -4,13 +4,14 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Calendar, Clock, Home, PlusCircle, Share2, Menu } from "lucide-react";
 import Navbar from "@/app/components/Navbar";
-import DashboardCard from "@/app/components/DashboardCard";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import SideRail from "@/app/components/SideRail";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
 import { useCalendars } from "@/lib/hooks/useCalendars";
 import { taskDtoToCalendarTask, CalendarTask } from "@/lib/types/calendar";
 import { deriveImportant, deriveToday, deriveUpcoming } from "@/lib/utils/calendar-derive";
+import DashboardCard from "@/app/components/DashboardCard";
+import NotesCard from "@/app/components/NotesCard";
 
 /* --- small helper shown only on mobile --- */
 function MobileTools() {
@@ -179,17 +180,7 @@ export default function Dashboard() {
               </div>
             </DashboardCard>
 
-            <DashboardCard
-              title="Notes"
-              className="md:col-span-1 md:row-span-1 card-float"
-              cardClass="glass glass-border text-white/90"
-              bodyClassName="max-h-60 min-h-0 overflow-y-auto pr-1"
-            >
-              <ul className="grid gap-2">
-                <li className="pill pill--blue">Call a creative agency</li>
-                <li className="pill pill--green">Buy a book</li>
-              </ul>
-            </DashboardCard>
+            <NotesCard className="md:col-span-1 md:row-span-1" cardClassName="max-h-full" />
 
             <DashboardCard
               title="Important events"
