@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CalendarDto, CalendarsResponse } from "@/lib/api/calendars";
-import { fetchCalendars } from "@/lib/api/calendars";
+import { fetchCalendarSummaries } from "@/lib/api/calendars";
 
 type UseCalendarsOptions = {
   enabled?: boolean;
-  calendarId?: string;
-  includeTasks?: boolean;
 };
 
 type CalendarsState = {
@@ -16,7 +14,7 @@ type CalendarsState = {
 };
 
 export function useCalendars(options: UseCalendarsOptions = {}): CalendarsState {
-  const { enabled = true, calendarId, includeTasks } = options;
+  const { enabled = true } = options;
   const [calendars, setCalendars] = useState<CalendarDto[]>([]);
   const [isLoading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>();
@@ -30,11 +28,7 @@ export function useCalendars(options: UseCalendarsOptions = {}): CalendarsState 
     setLoading(true);
     setError(undefined);
 
-    fetchCalendars({
-      calendarId,
-      includeTasks,
-      signal: controller.signal,
-    })
+    fetchCalendarSummaries(controller.signal)
       .then((response: CalendarsResponse) => {
         if (!active) return;
         const list = response.Calendars ?? [];
@@ -54,7 +48,7 @@ export function useCalendars(options: UseCalendarsOptions = {}): CalendarsState 
       active = false;
       controller.abort();
     };
-  }, [enabled, calendarId, includeTasks, nonce]);
+  }, [enabled, nonce]);
 
   const refresh = useCallback(() => {
     setNonce((n) => n + 1);

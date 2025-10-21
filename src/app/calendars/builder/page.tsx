@@ -8,7 +8,7 @@ import Navbar from "@/app/components/Navbar";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import CalendarTaskModal, { CalendarTaskFormValues } from "@/app/components/CalendarTaskModal";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
-import { useCalendars } from "@/lib/hooks/useCalendars";
+import { useCalendar } from "@/lib/hooks/useCalendar";
 import { useColors } from "@/lib/hooks/useColors";
 import { useLabels } from "@/lib/hooks/useLabels";
 import { saveCalendar } from "@/lib/api/calendars";
@@ -124,7 +124,11 @@ export default function CalendarBuilderPage() {
   const [saveMessage, setSaveMessage] = useState<string>();
   const [saveError, setSaveError] = useState<string>();
 
-  const { calendars, isLoading: isFetchingCalendar, error: fetchError } = useCalendars({
+  const {
+    calendar: loadedCalendar,
+    isLoading: isFetchingCalendar,
+    error: fetchError,
+  } = useCalendar({
     enabled: Boolean(calendarId),
     calendarId,
   });
@@ -156,20 +160,19 @@ export default function CalendarBuilderPage() {
       setLoadError(fetchError);
       return;
     }
-    if (!calendars.length) {
+    if (!loadedCalendar) {
       setLoadError("Calendar not found.");
       return;
     }
-    const calendar = calendars[0];
-    setTitle(calendar.Name ?? "Untitled calendar");
-    const mapped = calendar.Tasks.map((dto) => taskDtoToCalendarTask(dto, calendar.Id)).sort(sortByStart);
+    setTitle(loadedCalendar.Name ?? "Untitled calendar");
+    const mapped = loadedCalendar.Tasks.map((dto) => taskDtoToCalendarTask(dto, loadedCalendar.Id)).sort(sortByStart);
     setTasks(mapped);
     setLoadError(undefined);
     if (mapped.length) {
       const first = mapped[0];
       setCursor(new Date(first.start.getFullYear(), first.start.getMonth(), 1));
     }
-  }, [calendarId, calendars, isFetchingCalendar, fetchError]);
+  }, [calendarId, loadedCalendar, isFetchingCalendar, fetchError]);
 
   const handleMonthChange = (next: Date) => {
     setCursor(new Date(next.getFullYear(), next.getMonth(), 1));

@@ -6,12 +6,6 @@ import type {
 } from "@/lib/types/calendar";
 import { calendarTaskToDto } from "@/lib/types/calendar";
 
-type FetchCalendarsOptions = {
-  calendarId?: string;
-  signal?: AbortSignal;
-  includeTasks?: boolean;
-};
-
 type SaveCalendarPayload = {
   id?: string;
   name: string;
@@ -32,22 +26,14 @@ function resolveBaseUrl() {
   return base.replace(/\/+$/, "");
 }
 
-function buildUrl(options?: FetchCalendarsOptions) {
-  const params = new URLSearchParams();
-  if (options?.calendarId) params.set("id", options.calendarId);
-  if (options?.includeTasks !== undefined) params.set("includeTasks", String(options.includeTasks));
+export async function fetchCalendarSummaries(signal?: AbortSignal) {
   const base = resolveBaseUrl();
-  const path = "/api/calendars";
-  return `${base}${path}${params.toString() ? `?${params.toString()}` : ""}`;
-}
-
-export async function fetchCalendars(options?: FetchCalendarsOptions) {
-  const url = buildUrl(options);
+  const url = `${base}/api/calendars/list`;
   const res = await fetch(url, {
     credentials: "include",
     headers: { Accept: "application/json" },
     cache: "no-store",
-    signal: options?.signal,
+    signal,
   });
 
   if (!res.ok) {
@@ -58,8 +44,49 @@ export async function fetchCalendars(options?: FetchCalendarsOptions) {
   return res.json() as Promise<CalendarsResponse>;
 }
 
+export async function fetchCalendarById(calendarId: string, signal?: AbortSignal) {
+  const base = resolveBaseUrl();
+  const url = `${base}/api/calendars/${calendarId}`;
+  const res = await fetch(url, {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!res.ok) {
+    const message = await res.text();
+    throw new Error(message || `Failed to load calendar (${res.status})`);
+  }
+
+  return res.json() as Promise<CalendarDto>;
+}
+
+export async function fetchPriorityCalendar(signal?: AbortSignal) {
+  const base = resolveBaseUrl();
+  const url = `${base}/api/calendars/priority`;
+  const res = await fetch(url, {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal,
+  });
+
+  if (res.status === 404) {
+    return null;
+  }
+
+  if (!res.ok) {
+    const message = await res.text();
+    throw new Error(message || `Failed to load priority calendar (${res.status})`);
+  }
+
+  return res.json() as Promise<CalendarDto>;
+}
+
 export async function saveCalendar(payload: SaveCalendarPayload) {
-  const url = buildUrl();
+  const base = resolveBaseUrl();
+  const url = `${base}/api/calendars`;
   const dto = {
     Id: payload.id ?? crypto.randomUUID(),
     Name: payload.name,

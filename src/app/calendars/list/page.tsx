@@ -66,12 +66,12 @@ function getCalendarName(calendar: CalendarDto) {
 export default function CalendarsListPage() {
   const user = useAuthUser();
   const router = useRouter();
-  const { calendars, isLoading, error, refresh } = useCalendars({ enabled: true, includeTasks: false });
+  const { calendars, isLoading, error, refresh } = useCalendars({ enabled: true });
   const [priorityDraft, setPriorityDraft] = useState<PriorityDraft>({});
   const [prioritySaving, setPrioritySaving] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [feedbackVisible, setFeedbackVisible] = useState(false);
-  const dismissTimer = useRef<ReturnType<typeof setTimeout>>();
+  const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const next: PriorityDraft = {};
@@ -91,7 +91,7 @@ export default function CalendarsListPage() {
     if (feedback) {
       if (dismissTimer.current) {
         clearTimeout(dismissTimer.current);
-        dismissTimer.current = undefined;
+        dismissTimer.current = null;
       }
       setFeedbackVisible(true);
     }
@@ -166,7 +166,7 @@ export default function CalendarsListPage() {
     }
     dismissTimer.current = setTimeout(() => {
       setFeedback(null);
-      dismissTimer.current = undefined;
+      dismissTimer.current = null;
     }, 250);
   };
 
@@ -269,11 +269,10 @@ export default function CalendarsListPage() {
             {feedback && (
               <div
                 role="status"
-                className={`glass glass-border rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-4 transition-opacity duration-300 ${
-                  feedback.kind === "success"
-                    ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"
-                    : "border-rose-400/40 bg-rose-500/10 text-rose-100"
-                } ${feedbackVisible ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                className={`glass glass-border rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-4 transition-opacity duration-300 ${feedback.kind === "success"
+                  ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"
+                  : "border-rose-400/40 bg-rose-500/10 text-rose-100"
+                  } ${feedbackVisible ? "opacity-100" : "opacity-0 pointer-events-none"}`}
               >
                 <span>{feedback.message}</span>
                 <button

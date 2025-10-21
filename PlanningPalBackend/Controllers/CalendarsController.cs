@@ -15,8 +15,8 @@ namespace PlanningPalBackend.Controllers;
 [Produces("application/json")]
 public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : ControllerBase
 {
-    [HttpGet]
-    public async Task<ActionResult<ClientDtos.CalendarListDto>> GetCalendars([FromQuery] Guid? id, [FromQuery] bool includeTasks = true, CancellationToken cancellationToken = default)
+    [HttpGet("list")]
+    public async Task<ActionResult<ClientDtos.CalendarListDto>> GetUserCalendarList(CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(subject))
@@ -35,51 +35,93 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return Unauthorized();
         }
 
-        IQueryable<DbCalendarModels.Calendar> baseQuery = db.Calendars
+        var calendars = await db.Calendars
             .AsNoTracking()
-            .Where(c => c.UserId == user.Id);
-
-        if (id.HasValue)
-        {
-            baseQuery = baseQuery.Where(c => c.Id == id.Value);
-        }
-
-        List<ClientDtos.CalendarDto> calendarsDtos;
-
-        if (includeTasks || id.HasValue)
-        {
-            var calendars = await baseQuery
-                .Include(c => c.Tasks)
-                .OrderByDescending(c => c.IsPriority)
-                .ThenBy(c => c.Name)
-                .ToListAsync(cancellationToken);
-
-            calendarsDtos = calendars
-                .Select(c => ClientDtos.ToCalendarDto(c, c.Tasks.Count, includeTasks: true))
-                .ToList();
-        }
-        else
-        {
-            var calendars = await baseQuery
-                .OrderByDescending(c => c.IsPriority)
-                .ThenBy(c => c.Name)
-                .Select(c => new
-                {
-                    Calendar = c,
-                    TaskCount = c.Tasks.Count
-                })
-                .ToListAsync(cancellationToken);
-
-            calendarsDtos = calendars
-                .Select(c => ClientDtos.ToCalendarDto(c.Calendar, c.TaskCount, includeTasks: false))
-                .ToList();
-        }
+            .Where(c => c.UserId == user.Id)
+            .OrderByDescending(c => c.IsPriority)
+            .ThenBy(c => c.Name)
+            .Select(c => new
+            {
+                Calendar = c,
+                TaskCount = c.Tasks.Count
+            })
+            .ToListAsync(cancellationToken);
 
         var payload = new ClientDtos.CalendarListDto(
             user.Id,
-            calendarsDtos.ToArray());
+            calendars
+                .Select(c => ClientDtos.ToCalendarDto(c.Calendar, c.TaskCount, includeTasks: false))
+                .ToArray());
 
         return Ok(payload);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ClientDtos.CalendarDto>> GetUserCalendarById(Guid id, CancellationToken cancellationToken = default)
+    {
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            return Unauthorized();
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var user = await db.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var calendar = await db.Calendars
+            .AsNoTracking()
+            .Include(c => c.Tasks)
+            .SingleOrDefaultAsync(c => c.Id == id && c.UserId == user.Id, cancellationToken);
+
+        if (calendar is null)
+        {
+            return NotFound();
+        }
+
+        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true);
+        return Ok(dto);
+    }
+
+    [HttpGet("priority")]
+    public async Task<ActionResult<ClientDtos.CalendarDto>> GetUserPriorityCalendar(CancellationToken cancellationToken = default)
+    {
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            return Unauthorized();
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var user = await db.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var calendar = await db.Calendars
+            .AsNoTracking()
+            .Include(c => c.Tasks)
+            .SingleOrDefaultAsync(c => c.UserId == user.Id && c.IsPriority, cancellationToken);
+
+        if (calendar is null)
+        {
+            return NotFound();
+        }
+
+        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true);
+        return Ok(dto);
     }
 
     [HttpPost]

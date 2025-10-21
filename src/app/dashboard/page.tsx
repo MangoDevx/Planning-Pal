@@ -7,7 +7,7 @@ import Navbar from "@/app/components/Navbar";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import SideRail from "@/app/components/SideRail";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
-import { useCalendars } from "@/lib/hooks/useCalendars";
+import { usePriorityCalendar } from "@/lib/hooks/useCalendar";
 import { taskDtoToCalendarTask, CalendarTask } from "@/lib/types/calendar";
 import { deriveImportant, deriveToday, deriveUpcoming } from "@/lib/utils/calendar-derive";
 import DashboardCard from "@/app/components/DashboardCard";
@@ -64,17 +64,16 @@ export default function Dashboard() {
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
 
-  const { calendars, isLoading: calendarsLoading, error: calendarsError } = useCalendars({ enabled: true });
-
-  const priorityCalendar = useMemo(() => {
-    if (!calendars.length) return undefined;
-    return calendars.find((cal) => cal.IsPriority) ?? (calendars.length === 1 ? calendars[0] : calendars[0]);
-  }, [calendars]);
+  const {
+    calendar: priorityCalendarDetail,
+    isLoading: priorityCalendarLoading,
+    error: priorityCalendarError,
+  } = usePriorityCalendar(true);
 
   const allTasks = useMemo(() => {
-    if (!priorityCalendar) return [] as CalendarTask[];
-    return priorityCalendar.Tasks.map((dto) => taskDtoToCalendarTask(dto, priorityCalendar.Id)).sort(sortByStart);
-  }, [priorityCalendar]);
+    if (!priorityCalendarDetail) return [] as CalendarTask[];
+    return priorityCalendarDetail.Tasks.map((dto) => taskDtoToCalendarTask(dto, priorityCalendarDetail.Id)).sort(sortByStart);
+  }, [priorityCalendarDetail]);
 
   const visibleTasks = useMemo(() => {
     return allTasks.filter(
@@ -167,24 +166,24 @@ export default function Dashboard() {
               bodyClassName="min-h-0 flex-1 flex w-full"
             >
               <div className="min-h-0 h-[420px] sm:h-[500px] md:h-auto md:flex-1 w-full">
-                {priorityCalendar ? (
+                {priorityCalendarDetail ? (
                   <MonthlyCalendar
                     variant="dashboard"
                     isCompact
                     monthCursor={visibleMonth}
                     onMonthChange={handleMonthChange}
                     tasks={visibleTasks}
-                    isLoading={calendarsLoading}
+                    isLoading={priorityCalendarLoading}
                   />
                 ) : (
-                  !calendarsLoading && (
+                  !priorityCalendarLoading && (
                     <div className="flex h-full items-center justify-center text-sm text-white/70">
                       No priority calendar found.
                     </div>
                   )
                 )}
-                {calendarsError && (
-                  <p className="mt-2 text-xs text-rose-300/80">{calendarsError}</p>
+                {priorityCalendarError && (
+                  <p className="mt-2 text-xs text-rose-300/80">{priorityCalendarError}</p>
                 )}
               </div>
             </DashboardCard>
