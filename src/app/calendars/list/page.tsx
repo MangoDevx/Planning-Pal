@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   Menu,
   PlusCircle,
   Share2,
+  X,
 } from "lucide-react";
 import Navbar from "@/app/components/Navbar";
 import SideRail from "@/app/components/SideRail";
@@ -65,10 +66,12 @@ function getCalendarName(calendar: CalendarDto) {
 export default function CalendarsListPage() {
   const user = useAuthUser();
   const router = useRouter();
-  const { calendars, isLoading, error, refresh } = useCalendars({ enabled: true });
+  const { calendars, isLoading, error, refresh } = useCalendars({ enabled: true, includeTasks: false });
   const [priorityDraft, setPriorityDraft] = useState<PriorityDraft>({});
   const [prioritySaving, setPrioritySaving] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
+  const [feedbackVisible, setFeedbackVisible] = useState(false);
+  const dismissTimer = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => {
     const next: PriorityDraft = {};
@@ -83,6 +86,24 @@ export default function CalendarsListPage() {
       router.push("/login");
     }
   }, [user, router]);
+
+  useEffect(() => {
+    if (feedback) {
+      if (dismissTimer.current) {
+        clearTimeout(dismissTimer.current);
+        dismissTimer.current = undefined;
+      }
+      setFeedbackVisible(true);
+    }
+  }, [feedback]);
+
+  useEffect(() => {
+    return () => {
+      if (dismissTimer.current) {
+        clearTimeout(dismissTimer.current);
+      }
+    };
+  }, []);
 
   const handleTogglePriority = async (calendar: CalendarDto) => {
     if (prioritySaving) return;
@@ -108,6 +129,7 @@ export default function CalendarsListPage() {
     setPriorityDraft(optimistic);
     setPrioritySaving(calendar.Id);
     setFeedback(null);
+    setFeedbackVisible(false);
     try {
       await setPriorityCalendar({ calendarId: calendar.Id, isPriority: next });
       setFeedback({
@@ -135,6 +157,17 @@ export default function CalendarsListPage() {
       kind: "error",
       message: `Delete calendar is not wired up yet for "${name}".`,
     });
+  };
+
+  const dismissFeedback = () => {
+    setFeedbackVisible(false);
+    if (dismissTimer.current) {
+      clearTimeout(dismissTimer.current);
+    }
+    dismissTimer.current = setTimeout(() => {
+      setFeedback(null);
+      dismissTimer.current = undefined;
+    }, 250);
   };
 
   const currentUserId = user?.id ?? null;
@@ -236,13 +269,21 @@ export default function CalendarsListPage() {
             {feedback && (
               <div
                 role="status"
-                className={`glass glass-border rounded-xl px-4 py-3 text-sm ${
+                className={`glass glass-border rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-4 transition-opacity duration-300 ${
                   feedback.kind === "success"
                     ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"
                     : "border-rose-400/40 bg-rose-500/10 text-rose-100"
-                }`}
+                } ${feedbackVisible ? "opacity-100" : "opacity-0 pointer-events-none"}`}
               >
-                {feedback.message}
+                <span>{feedback.message}</span>
+                <button
+                  type="button"
+                  onClick={dismissFeedback}
+                  className="inline-flex items-center rounded-full border border-white/20 bg-white/10 p-1 text-white/80 hover:bg-white/20"
+                  aria-label="Dismiss notification"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             )}
 

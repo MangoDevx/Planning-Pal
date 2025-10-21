@@ -9,6 +9,7 @@ import { calendarTaskToDto } from "@/lib/types/calendar";
 type FetchCalendarsOptions = {
   calendarId?: string;
   signal?: AbortSignal;
+  includeTasks?: boolean;
 };
 
 type SaveCalendarPayload = {
@@ -34,6 +35,7 @@ function resolveBaseUrl() {
 function buildUrl(options?: FetchCalendarsOptions) {
   const params = new URLSearchParams();
   if (options?.calendarId) params.set("id", options.calendarId);
+  if (options?.includeTasks !== undefined) params.set("includeTasks", String(options.includeTasks));
   const base = resolveBaseUrl();
   const path = "/api/calendars";
   return `${base}${path}${params.toString() ? `?${params.toString()}` : ""}`;

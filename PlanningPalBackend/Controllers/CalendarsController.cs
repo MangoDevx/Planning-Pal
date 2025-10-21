@@ -16,7 +16,7 @@ namespace PlanningPalBackend.Controllers;
 public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ClientDtos.CalendarListDto>> GetCalendars([FromQuery] Guid? id, CancellationToken cancellationToken)
+    public async Task<ActionResult<ClientDtos.CalendarListDto>> GetCalendars([FromQuery] Guid? id, [FromQuery] bool includeTasks = true, CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(subject))
@@ -35,24 +35,49 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return Unauthorized();
         }
 
-        IQueryable<DbCalendarModels.Calendar> query = db.Calendars
+        IQueryable<DbCalendarModels.Calendar> baseQuery = db.Calendars
             .AsNoTracking()
-            .Include(c => c.Tasks)
             .Where(c => c.UserId == user.Id);
 
         if (id.HasValue)
         {
-            query = query.Where(c => c.Id == id.Value);
+            baseQuery = baseQuery.Where(c => c.Id == id.Value);
         }
 
-        var calendars = await query
-            .OrderByDescending(c => c.IsPriority)
-            .ThenBy(c => c.Name)
-            .ToListAsync(cancellationToken);
+        List<ClientDtos.CalendarDto> calendarsDtos;
+
+        if (includeTasks || id.HasValue)
+        {
+            var calendars = await baseQuery
+                .Include(c => c.Tasks)
+                .OrderByDescending(c => c.IsPriority)
+                .ThenBy(c => c.Name)
+                .ToListAsync(cancellationToken);
+
+            calendarsDtos = calendars
+                .Select(c => ClientDtos.ToCalendarDto(c, c.Tasks.Count, includeTasks: true))
+                .ToList();
+        }
+        else
+        {
+            var calendars = await baseQuery
+                .OrderByDescending(c => c.IsPriority)
+                .ThenBy(c => c.Name)
+                .Select(c => new
+                {
+                    Calendar = c,
+                    TaskCount = c.Tasks.Count
+                })
+                .ToListAsync(cancellationToken);
+
+            calendarsDtos = calendars
+                .Select(c => ClientDtos.ToCalendarDto(c.Calendar, c.TaskCount, includeTasks: false))
+                .ToList();
+        }
 
         var payload = new ClientDtos.CalendarListDto(
             user.Id,
-            calendars.Select(ClientDtos.ToCalendarDto).ToArray());
+            calendarsDtos.ToArray());
 
         return Ok(payload);
     }
@@ -201,7 +226,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
 
         await db.SaveChangesAsync(cancellationToken);
 
-        var dto = ClientDtos.ToCalendarDto(calendar);
+        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true);
         if (isNew)
         {
             return Created($"/api/calendars/{dto.Id}", dto);
@@ -262,7 +287,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
 
         await db.SaveChangesAsync(cancellationToken);
 
-        var dto = ClientDtos.ToCalendarDto(calendar);
+        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true);
         return Ok(dto);
     }
 

@@ -5,6 +5,7 @@ import { fetchCalendars } from "@/lib/api/calendars";
 type UseCalendarsOptions = {
   enabled?: boolean;
   calendarId?: string;
+  includeTasks?: boolean;
 };
 
 type CalendarsState = {
@@ -15,7 +16,7 @@ type CalendarsState = {
 };
 
 export function useCalendars(options: UseCalendarsOptions = {}): CalendarsState {
-  const { enabled = true, calendarId } = options;
+  const { enabled = true, calendarId, includeTasks } = options;
   const [calendars, setCalendars] = useState<CalendarDto[]>([]);
   const [isLoading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>();
@@ -31,6 +32,7 @@ export function useCalendars(options: UseCalendarsOptions = {}): CalendarsState 
 
     fetchCalendars({
       calendarId,
+      includeTasks,
       signal: controller.signal,
     })
       .then((response: CalendarsResponse) => {
@@ -52,7 +54,7 @@ export function useCalendars(options: UseCalendarsOptions = {}): CalendarsState 
       active = false;
       controller.abort();
     };
-  }, [enabled, calendarId, nonce]);
+  }, [enabled, calendarId, includeTasks, nonce]);
 
   const refresh = useCallback(() => {
     setNonce((n) => n + 1);

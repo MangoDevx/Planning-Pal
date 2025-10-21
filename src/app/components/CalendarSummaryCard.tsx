@@ -45,15 +45,24 @@ export default function CalendarSummaryCard({
     ? updatedAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
     : "Never";
   const updatedByLabel = describeUpdater(calendar, currentUserId);
-  const tasksCount = calendar.Tasks?.length ?? 0;
+  const tasksCount = typeof calendar.TaskCount === "number" ? calendar.TaskCount : (calendar.Tasks?.length ?? 0);
   const priorityTitle = isPriority ? "Priority calendar. Click to unset." : "Mark this calendar as your priority view.";
+  const showPriorityPill = isPriority;
 
   return (
-    <article className="glass glass-border rounded-3xl p-6 flex flex-col gap-5 text-white/90 transition hover:bg-white/10">
+    <article
+      className="relative flex flex-col gap-5 rounded-3xl border border-white/12 bg-white/8 p-6 text-white/90 shadow-[0_12px_30px_rgba(8,12,32,0.24)] transition duration-200 hover:-translate-y-[3px] hover:shadow-[0_18px_36px_rgba(8,12,32,0.3)]"
+      style={{
+        background:
+          "linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(37,99,235,0.12) 40%, rgba(15,118,110,0.12) 100%)",
+      }}
+    >
+
       <header className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+          <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/18 text-accent">
             <CalendarIcon className="h-6 w-6" aria-hidden />
+            <span className="absolute inset-0 rounded-2xl border border-accent/30" />
           </span>
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">{getCalendarName(calendar)}</h2>
@@ -69,34 +78,24 @@ export default function CalendarSummaryCard({
           aria-label={priorityTitle}
           title={priorityTitle}
           disabled={isUpdatingPriority}
-          className={`inline-flex items-center gap-2 rounded-2xl border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-            isPriority
-              ? "border-amber-400/70 bg-amber-500/20 text-amber-200"
-              : "border-white/15 bg-white/5 text-white/80 hover:bg-white/10"
-          }`}
+          className={`inline-flex items-center gap-2 rounded-2xl border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${isPriority
+            ? "border-amber-400/70 bg-amber-500/20 text-amber-200"
+            : "border-white/15 bg-white/5 text-white/80 hover:bg-white/10"
+            }`}
         >
           <Star
             className="h-4 w-4"
             fill={isPriority ? "currentColor" : "none"}
             strokeWidth={isPriority ? 1.5 : 2}
           />
-          <span>{isPriority ? "Priority" : "Set priority"}</span>
           {isUpdatingPriority && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
         </button>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-white/70">
+      <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-white/75">
         <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1">
           {tasksCount} {tasksCount === 1 ? "task" : "tasks"}
         </span>
-        {calendar.IsPriority && (
-          <span className="inline-flex items-center gap-2 rounded-xl border border-amber-300/50 bg-amber-500/15 px-3 py-1 text-amber-200">
-            Priority calendar
-          </span>
-        )}
-      </div>
-
-      <div className="mt-auto flex flex-wrap items-center gap-3">
         <Link
           href={`/calendars/builder?id=${calendar.Id}`}
           className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/10"
@@ -114,6 +113,11 @@ export default function CalendarSummaryCard({
           <Trash2 className="h-4 w-4 text-rose-400" />
           Delete
         </button>
+        {showPriorityPill && (
+          <span className="inline-flex items-center gap-2 rounded-xl border border-amber-300/50 bg-amber-500/15 px-3 py-1 text-amber-200">
+            Priority
+          </span>
+        )}
       </div>
     </article>
   );

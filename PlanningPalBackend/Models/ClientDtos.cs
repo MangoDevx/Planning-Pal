@@ -27,6 +27,7 @@ public static class ClientDtos
         bool IsPriority,
         DateTimeOffset UpdatedAt,
         Guid? LastUpdatedBy,
+        int TaskCount,
         IReadOnlyCollection<CalendarTaskDto> Tasks);
 
     public sealed record CreateCalendarRequest(
@@ -85,9 +86,15 @@ public static class ClientDtos
 
     public sealed record UpdateLabelRequest(string? Name, Guid? ColorId, bool RemoveColor = false);
 
-    public static CalendarDto ToCalendarDto(DbCalendarModels.Calendar calendar)
+    public static CalendarDto ToCalendarDto(
+        DbCalendarModels.Calendar calendar,
+        int taskCount,
+        bool includeTasks,
+        IEnumerable<DbCalendarModels.CalendarTask>? tasksOverride = null)
     {
-        var tasks = calendar.Tasks
+        var tasksSource = includeTasks ? (tasksOverride ?? calendar.Tasks) : Array.Empty<DbCalendarModels.CalendarTask>();
+
+        var tasks = tasksSource
             .OrderBy(t => t.Time)
             .Select(t => new CalendarTaskDto(
                 t.Id,
@@ -110,6 +117,7 @@ public static class ClientDtos
             calendar.IsPriority,
             calendar.UpdatedAt,
             calendar.LastUpdatedBy,
+            taskCount,
             tasks);
     }
 
