@@ -172,9 +172,9 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         var requestedId = request.Id != Guid.Empty ? request.Id : Guid.NewGuid();
 
         var calendar = await db.Calendars
-            .Include(c => c.Tasks)
             .SingleOrDefaultAsync(c => c.Id == requestedId && c.UserId == user.Id, cancellationToken);
 
+        var now = DateTimeOffset.UtcNow;
         var isNew = calendar is null;
         if (calendar is null)
         {
@@ -182,12 +182,12 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             {
                 Id = requestedId,
                 UserId = user.Id,
-                CreatedAt = DateTimeOffset.UtcNow,
+                CreatedAt = now,
+                UpdatedAt = now,
+                LastUpdatedBy = user.Id,
             };
             db.Calendars.Add(calendar);
         }
-
-        var now = DateTimeOffset.UtcNow;
 
         calendar.Name = string.IsNullOrWhiteSpace(request.Name) ? "Untitled calendar" : request.Name.Trim();
         var requestedPriority = request.IsPriority ?? calendar.IsPriority;
@@ -195,13 +195,30 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         calendar.UpdatedAt = now;
         calendar.LastUpdatedBy = user.Id;
 
-        var existingTasks = calendar.Tasks.ToDictionary(t => t.Id);
-        var keepers = new HashSet<Guid>();
+        var existingTasks = isNew
+            ? new Dictionary<Guid, DbCalendarModels.CalendarTask>()
+            : await db.CalendarTasks
+                .Where(t => t.CalendarId == calendar.Id)
+                .ToDictionaryAsync(t => t.Id, cancellationToken);
 
         foreach (var reqTask in request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
         {
             var taskId = reqTask.Id.HasValue && reqTask.Id.Value != Guid.Empty ? reqTask.Id.Value : Guid.NewGuid();
-            keepers.Add(taskId);
+
+            DbCalendarModels.CalendarTask task;
+            if (!existingTasks.TryGetValue(taskId, out task!))
+            {
+                task = new DbCalendarModels.CalendarTask
+                {
+                    Id = taskId,
+                    CalendarId = calendar.Id,
+                };
+                db.CalendarTasks.Add(task);
+            }
+            else
+            {
+                existingTasks.Remove(taskId);
+            }
 
             var name = string.IsNullOrWhiteSpace(reqTask.Name) ? "Untitled task" : reqTask.Name.Trim();
             var labelId = reqTask.LabelId;
@@ -225,18 +242,6 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             {
                 colorSlug = defaultColorSlug;
             }
-            if (!existingTasks.TryGetValue(taskId, out var task))
-            {
-                task = new DbCalendarModels.CalendarTask
-                {
-                    Id = taskId,
-                    CalendarId = calendar.Id,
-                    LastUpdatedAt = now,
-                    LastUpdatedBy = user.Id,
-                };
-                calendar.Tasks.Add(task);
-                existingTasks[taskId] = task;
-            }
 
             task.Name = name;
             task.Time = reqTask.Time;
@@ -250,10 +255,9 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             task.LastUpdatedAt = now;
         }
 
-        foreach (var task in calendar.Tasks.Where(t => !keepers.Contains(t.Id)).ToList())
+        if (existingTasks.Count > 0)
         {
-            calendar.Tasks.Remove(task);
-            db.CalendarTasks.Remove(task);
+            db.CalendarTasks.RemoveRange(existingTasks.Values);
         }
 
         if (calendar.IsPriority)
@@ -268,7 +272,12 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
 
         await db.SaveChangesAsync(cancellationToken);
 
-        var dto = ClientDtos.ToCalendarDto(calendar, calendar.Tasks.Count, includeTasks: true);
+        var persistedCalendar = await db.Calendars
+            .AsNoTracking()
+            .Include(c => c.Tasks)
+            .SingleAsync(c => c.Id == calendar.Id, cancellationToken);
+
+        var dto = ClientDtos.ToCalendarDto(persistedCalendar, persistedCalendar.Tasks.Count, includeTasks: true);
         if (isNew)
         {
             return Created($"/api/calendars/{dto.Id}", dto);
