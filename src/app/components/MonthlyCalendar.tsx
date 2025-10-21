@@ -305,20 +305,20 @@ const baseCellClass = [
                         event.stopPropagation();
                         onEditTask?.(task);
                       }}
-                      className={`flex items-center gap-2 truncate text-left text-[11px] leading-tight rounded-lg px-2.5 py-1 ${itemToneClass} transition`}
+                      className={`flex items-center gap-2 overflow-hidden text-left text-[10px] sm:text-[11px] leading-tight rounded-lg px-2.5 py-1 ${itemToneClass} transition`}
                       style={itemToneStyle}
                       title={`${task.title} • ${timeLabel(task.start)}`}
                     >
-                      <span className="truncate">{task.title}</span>
+                      <span className="flex-1 whitespace-normal break-words">{task.title}</span>
                     </button>
                   ) : (
                     <div
                       key={task.id}
-                      className={`flex items-center gap-2 truncate text-[11px] leading-tight rounded-lg px-2.5 py-1 ${itemToneClass}`}
+                      className={`flex items-center gap-2 overflow-hidden text-[10px] sm:text-[11px] leading-tight rounded-lg px-2.5 py-1 ${itemToneClass}`}
                       style={itemToneStyle}
                       title={`${task.title} • ${timeLabel(task.start)}`}
                     >
-                      <span className="truncate">{task.title}</span>
+                      <span className="flex-1 whitespace-normal break-words">{task.title}</span>
                     </div>
                   );
                 })}
