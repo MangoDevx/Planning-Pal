@@ -161,6 +161,8 @@ function CalendarBuilderPageInner() {
   const [saveMessage, setSaveMessage] = useState<string>();
   const [saveError, setSaveError] = useState<string>();
   const [chatOpen, setChatOpen] = useState(true);
+  const [chatDraft, setChatDraft] = useState("");
+  const [chatMessages, setChatMessages] = useState<string[]>([]);
 
   const presenceParticipants = useMemo<PresenceParticipant[]>(() => {
     // TODO: Replace with live presence updates from SignalR once calendar sessions broadcast participant state.
@@ -289,7 +291,9 @@ function CalendarBuilderPageInner() {
   }), [tasks, cursor]);
 
   const modalOpen = Boolean(modalState);
-  const layoutColumns = chatOpen ? "md:grid-cols-[auto_minmax(0,1fr)_320px]" : "md:grid-cols-[auto_minmax(0,1fr)]";
+  const layoutColumns = chatOpen
+    ? "md:grid-cols-[auto_minmax(0,1fr)_320px]"
+    : "md:grid-cols-[auto_minmax(0,1fr)]";
 
   useEffect(() => {
     if (labelsLoading) return;
@@ -318,69 +322,69 @@ function CalendarBuilderPageInner() {
   }
 
   return (
-    <main className="landing-dark min-h-svh pb-8">
+    <main className="landing-dark min-h-screen md:min-h-svh">
       <MobileTools />
 
-      <section className="mx-auto w-[min(1800px,96%)] pt-12 pb-12">
-        <div className={`grid gap-5 ${layoutColumns} items-stretch min-h-[calc(100svh-160px)]`}>
-          <SideRail />
+      <section className="w-full px-4 md:px-0 pt-0">
+        <div className={`grid gap-6 md:gap-x-0 md:gap-y-0 ${layoutColumns} items-stretch min-h-[calc(100vh)] md:min-h-[calc(100svh)] w-full`}>
+          <SideRail flush />
 
-          <div className="min-h-0 flex flex-col gap-4">
-            <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                {!editingTitle ? (
-                  <button
-                    className="inline-flex items-center gap-2 text-xl font-semibold text-subheader hover:opacity-90"
-                    onClick={() => setEditingTitle(true)}
-                    aria-label="Edit title"
-                  >
-                    <Pencil className="h-4 w-4 opacity-70" />
-                    {title}
-                  </button>
-                ) : (
-                  <input
-                    autoFocus
-                    className="w-full border-b border-white/20 bg-transparent text-xl font-semibold text-subheader outline-none"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    onBlur={() => setEditingTitle(false)}
-                    onKeyDown={(e) => e.key === "Enter" && setEditingTitle(false)}
-                  />
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                <div className="flex -space-x-2" aria-label="People viewing this calendar">
-                  {presenceParticipants.map((participant, index) => {
-                    const hasAvatar = Boolean(participant.avatarUrl);
-                    return (
-                      <span
-                        key={participant.id}
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full ring-2 ring-white/15 text-xs font-semibold uppercase text-white/90 ${hasAvatar ? "bg-cover bg-center bg-no-repeat" : participant.accent} ${index > 0 ? "-ml-2" : ""}`}
-                        style={hasAvatar ? { backgroundImage: `url(${participant.avatarUrl ?? ""})` } : undefined}
-                        title={participant.name}
-                      >
-                        {!hasAvatar && getInitials(participant.name)}
-                      </span>
-                    );
-                  })}
+          <div className="flex min-h-full min-w-0 flex-col glass glass-border md:rounded-none md:border-x md:border-white/10">
+            <div className="flex flex-col gap-4 border-b border-white/10 px-6 py-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  {!editingTitle ? (
+                    <button
+                      className="inline-flex items-center gap-2 text-xl font-semibold text-subheader hover:opacity-90"
+                      onClick={() => setEditingTitle(true)}
+                      aria-label="Edit title"
+                    >
+                      <Pencil className="h-4 w-4 opacity-70" />
+                      {title}
+                    </button>
+                  ) : (
+                    <input
+                      autoFocus
+                      className="w-full border-b border-white/20 bg-transparent text-xl font-semibold text-subheader outline-none"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      onBlur={() => setEditingTitle(false)}
+                      onKeyDown={(e) => e.key === "Enter" && setEditingTitle(false)}
+                    />
+                  )}
                 </div>
 
-                {!chatOpen && (
-                  <button
-                    type="button"
-                    onClick={() => setChatOpen(true)}
-                    className="hidden md:inline-flex items-center gap-2 rounded-2xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80 ring-1 ring-white/15 hover:text-white"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    Open chat
-                  </button>
-                )}
-              </div>
-            </div>
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  <div className="flex -space-x-2" aria-label="People viewing this calendar">
+                    {presenceParticipants.map((participant, index) => {
+                      const hasAvatar = Boolean(participant.avatarUrl);
+                      return (
+                        <span
+                          key={participant.id}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-full ring-2 ring-white/15 text-xs font-semibold uppercase text-white/90 ${hasAvatar ? "bg-cover bg-center bg-no-repeat" : participant.accent} ${index > 0 ? "-ml-2" : ""}`}
+                          style={hasAvatar ? { backgroundImage: `url(${participant.avatarUrl ?? ""})` } : undefined}
+                          title={participant.name}
+                        >
+                          {!hasAvatar && getInitials(participant.name)}
+                        </span>
+                      );
+                    })}
+                  </div>
 
-            <div className="glass glass-border flex flex-col divide-y divide-white/10 overflow-hidden rounded-2xl flex-1">
-              <div className="px-4 py-3 flex items-center gap-4 text-sm">
+                  {!chatOpen && (
+                    <button
+                      type="button"
+                      onClick={() => setChatOpen(true)}
+                      className="hidden md:inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80 ring-1 ring-white/15 hover:text-white"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Open chat
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-sm">
                 <button className="text-white/90 hover:text-white">File</button>
                 <button className="text-white/90 hover:text-white">Edit</button>
                 <div className="ml-auto flex items-center gap-2">
@@ -390,15 +394,17 @@ function CalendarBuilderPageInner() {
                     type="button"
                     onClick={handleSave}
                     disabled={isSaving}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-accent px-3 py-1.5 text-xs text-black hover:bg-accent/90 disabled:opacity-70"
+                    className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-accent/90 disabled:opacity-70"
                   >
                     <Save className="h-3.5 w-3.5" />
                     {isSaving ? "Saving…" : "Save calendar"}
                   </button>
                 </div>
               </div>
+            </div>
 
-              <div className="p-3 min-h-0 flex flex-col flex-1">
+            <div className="min-h-0 flex-1 overflow-hidden px-6 py-4">
+              <div className="flex h-full min-h-0 flex-col">
                 <MonthlyCalendar
                   variant="workspace"
                   monthCursor={cursor}
@@ -414,19 +420,21 @@ function CalendarBuilderPageInner() {
                   <p className="mt-3 text-xs text-rose-300/80">{loadError}</p>
                 )}
               </div>
+            </div>
 
-              <div className="px-3 py-2">
-                <div className="flex items-center gap-2">
-                  <button className="rounded-2xl px-4 py-2 text-sm text-white/90 ring-1 ring-white/20 bg-white/10">Calendar</button>
-                  <button className="rounded-2xl px-4 py-2 text-sm text-white/60 hover:text-white/90">Visual builder</button>
-                </div>
-              </div>
+            <div className="flex items-center gap-2 border-t border-white/10 bg-white/5 px-6 py-3">
+              <button className="rounded-lg px-4 py-2 text-sm text-white/90 ring-1 ring-white/20 bg-white/10">
+                Calendar
+              </button>
+              <button className="rounded-lg px-4 py-2 text-sm text-white/70 hover:text-white/90">
+                Visual builder
+              </button>
             </div>
           </div>
 
           {chatOpen && (
-            <aside className="hidden md:flex glass glass-border flex-col overflow-hidden rounded-2xl">
-              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+            <aside className="hidden md:flex min-w-0 glass glass-border flex-col overflow-hidden border-l border-white/10 md:rounded-none">
+              <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-white/90">
                   <MessageCircle className="h-4 w-4" />
                   Chat
@@ -442,16 +450,28 @@ function CalendarBuilderPageInner() {
                 </button>
               </div>
 
-              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
-                <p className="text-xs italic text-white/60">
-                  No messages yet. When teammates join, this space will keep track of your planning conversation.
-                </p>
+              <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
+                {chatMessages.length === 0 ? (
+                  <p className="text-xs italic text-white/60">
+                    No messages yet. When teammates join, this space will keep track of your planning conversation.
+                  </p>
+                ) : (
+                  chatMessages.map((message, index) => (
+                    <div key={index} className="rounded-xl bg-white/10 px-3 py-2 text-xs text-white/85">
+                      {message}
+                    </div>
+                  ))
+                )}
               </div>
 
               <form
-                className="border-t border-white/10 px-4 py-3"
+                className="border-t border-white/10 px-6 py-4"
                 onSubmit={(event: FormEvent<HTMLFormElement>) => {
                   event.preventDefault();
+                  const trimmed = chatDraft.trim();
+                  if (!trimmed) return;
+                  setChatMessages((prev) => [...prev, trimmed]);
+                  setChatDraft("");
                 }}
               >
                 <div className="flex items-center gap-2 rounded-full bg-white/5 px-3 py-2 ring-1 ring-white/10 focus-within:ring-accent">
@@ -459,12 +479,13 @@ function CalendarBuilderPageInner() {
                     type="text"
                     placeholder="Message teammates…"
                     className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none"
-                    disabled
+                    value={chatDraft}
+                    onChange={(event) => setChatDraft(event.target.value)}
                   />
                   <button
                     type="submit"
                     className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-accent/90 disabled:opacity-70"
-                    disabled
+                    disabled={!chatDraft.trim()}
                   >
                     Send
                   </button>
