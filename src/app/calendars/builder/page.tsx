@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save } from "lucide-react";
@@ -102,8 +102,25 @@ function sortByStart(a: CalendarTask, b: CalendarTask) {
   return +a.start - +b.start;
 }
 
+function BuilderLoadingScaffold() {
+  return (
+    <main className="landing-dark min-h-svh">
+      <div className="pt-3"><Navbar /></div>
+      <section className="site-container py-10">
+        <div className="glass glass-border rounded-2xl p-6 max-w-md">
+          <div className="h-6 w-40 bg-white/15 rounded animate-pulse mb-3" />
+          <div className="space-y-2">
+            <div className="h-4 bg-white/10 rounded animate-pulse w-5/6" />
+            <div className="h-4 bg-white/10 rounded animate-pulse w-2/3" />
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 /* --- Page --- */
-export default function CalendarBuilderPage() {
+function CalendarBuilderPageInner() {
   const user = useAuthUser();
   const searchParams = useSearchParams();
   const calendarId = searchParams.get("id") ?? undefined;
@@ -257,20 +274,7 @@ export default function CalendarBuilderPage() {
 
   // loading state remains
   if (user === undefined) {
-    return (
-      <main className="landing-dark min-h-svh">
-        <div className="pt-3"><Navbar /></div>
-        <section className="site-container py-10">
-          <div className="glass glass-border rounded-2xl p-6 max-w-md">
-            <div className="h-6 w-40 bg-white/15 rounded animate-pulse mb-3" />
-            <div className="space-y-2">
-              <div className="h-4 bg-white/10 rounded animate-pulse w-5/6" />
-              <div className="h-4 bg-white/10 rounded animate-pulse w-2/3" />
-            </div>
-          </div>
-        </section>
-      </main>
-    );
+    return <BuilderLoadingScaffold />;
   }
 
   if (!user) {
@@ -376,5 +380,13 @@ export default function CalendarBuilderPage() {
         onDeleteLabel={deleteLabel}
       />
     </main>
+  );
+}
+
+export default function CalendarBuilderPage() {
+  return (
+    <Suspense fallback={<BuilderLoadingScaffold />}>
+      <CalendarBuilderPageInner />
+    </Suspense>
   );
 }
