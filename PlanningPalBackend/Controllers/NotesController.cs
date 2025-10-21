@@ -29,16 +29,16 @@ public sealed class NotesController(IDbContextFactory<AppDb> dbFactory) : Contro
             return Unauthorized();
         }
 
-        var query = db.Notes
+        var notes = await db.Notes
             .AsNoTracking()
-            .Where(n => n.UserId == user.Id);
-
-        var notes = await query
-            .OrderByDescending(n => n.CreatedAt)
+            .Where(n => n.UserId == user.Id)
             .ToListAsync(cancellationToken);
 
         var now = DateTimeOffset.UtcNow;
-        var visible = notes.Where(n => !n.ExpiresAt.HasValue || n.ExpiresAt.Value > now).ToList();
+        var visible = notes
+            .Where(n => !n.ExpiresAt.HasValue || n.ExpiresAt.Value > now)
+            .OrderByDescending(n => n.CreatedAt)
+            .ToList();
 
         return Ok(visible.Select(ClientDtos.ToNoteDto));
     }
