@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System.Collections.Generic;
+using System.Linq;
 
 namespace PlanningPalBackend.Models;
 
@@ -41,6 +42,8 @@ public static class ClientDtos
         double? Weight,
         string? LastUpdatedBy,
         DateTimeOffset? LastUpdatedAt);
+
+    public sealed record CalendarListDto(Guid UserID, IReadOnlyCollection<CalendarDto> Calendars);
 
     public static CalendarDto ToCalendarDto(DbCalendarModels.Calendar calendar)
     {

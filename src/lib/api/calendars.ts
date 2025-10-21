@@ -15,17 +15,23 @@ type SaveCalendarPayload = {
   id?: string;
   name: string;
   tasks: CalendarTask[];
+  isPriority?: boolean;
 };
+
+function resolveBaseUrl() {
+  const base = process.env.NEXT_PUBLIC_API_BASE;
+  if (!base) {
+    throw new Error("NEXT_PUBLIC_API_BASE is not configured");
+  }
+  return base.replace(/\/+$/, "");
+}
 
 function buildUrl(options?: FetchCalendarsOptions) {
   const params = new URLSearchParams();
   if (options?.calendarId) params.set("id", options.calendarId);
-  const base = process.env.NEXT_PUBLIC_CALENDARS_API?.replace(/\/$/, "");
+  const base = resolveBaseUrl();
   const path = "/api/calendars";
-  if (base) {
-    return `${base}${path}${params.toString() ? `?${params.toString()}` : ""}`;
-  }
-  return `${path}${params.toString() ? `?${params.toString()}` : ""}`;
+  return `${base}${path}${params.toString() ? `?${params.toString()}` : ""}`;
 }
 
 export async function fetchCalendars(options?: FetchCalendarsOptions) {
@@ -47,11 +53,12 @@ export async function fetchCalendars(options?: FetchCalendarsOptions) {
 
 export async function saveCalendar(payload: SaveCalendarPayload) {
   const url = buildUrl();
-  const dto: CalendarDto = {
+  const dto = {
     Id: payload.id ?? crypto.randomUUID(),
     Name: payload.name,
+    IsPriority: payload.isPriority ?? false,
     Tasks: payload.tasks.map((task) => calendarTaskToDto(task)),
-  };
+  } satisfies Pick<CalendarDto, "Id" | "Name" | "IsPriority" | "Tasks">;
 
   const res = await fetch(url, {
     method: "POST",

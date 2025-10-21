@@ -13,6 +13,48 @@ namespace PlanningPalBackend.Controllers;
 [Produces("application/json")]
 public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<ClientDtos.CalendarListDto>> GetCalendars([FromQuery] Guid? id, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            return Unauthorized();
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var user = await db.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        IQueryable<DbCalendarModels.Calendar> query = db.Calendars
+            .AsNoTracking()
+            .Include(c => c.Tasks)
+            .Where(c => c.UserId == user.Id);
+
+        if (id.HasValue)
+        {
+            query = query.Where(c => c.Id == id.Value);
+        }
+
+        var calendars = await query
+            .OrderByDescending(c => c.IsPriority)
+            .ThenBy(c => c.Name)
+            .ToListAsync(cancellationToken);
+
+        var payload = new ClientDtos.CalendarListDto(
+            user.Id,
+            calendars.Select(ClientDtos.ToCalendarDto).ToArray());
+
+        return Ok(payload);
+    }
+
     [HttpPost]
     public async Task<ActionResult<ClientDtos.CalendarDto>> CreateCalendar([FromBody] ClientDtos.CreateCalendarRequest request)
     {

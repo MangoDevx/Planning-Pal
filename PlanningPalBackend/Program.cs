@@ -78,7 +78,12 @@ builder.Services.AddAuthentication(opts =>
         };
     });
 
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.PropertyNamingPolicy = null;
+    });
 
 var app = builder.Build();
 app.MapGet("/api/health", () => "Online");
