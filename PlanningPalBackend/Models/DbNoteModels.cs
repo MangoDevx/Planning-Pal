@@ -12,6 +12,8 @@ public static class DbNoteModels
         [Required]
         public Guid UserId { get; set; }
 
+        public Guid? ColorId { get; set; }
+
         [MaxLength(160)]
         public string Title { get; set; } = string.Empty;
 
@@ -26,5 +28,8 @@ public static class DbNoteModels
 
         [ForeignKey(nameof(UserId))]
         public DbAuthModels.User? User { get; set; }
+
+        [ForeignKey(nameof(ColorId))]
+        public DbColorModels.Color? Color { get; set; }
     }
 }

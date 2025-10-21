@@ -53,17 +53,24 @@ public static class ClientDtos
         string Body,
         DateTimeOffset CreatedAt,
         DateTimeOffset? UpdatedAt,
-        DateTimeOffset? ExpiresAt);
+        DateTimeOffset? ExpiresAt,
+        Guid? ColorId,
+        string? ColorSlug,
+        string? ColorName,
+        string? ColorHex);
 
     public sealed record CreateNoteRequest(
         string Title,
         string Body,
-        DateTimeOffset? ExpiresAt);
+        DateTimeOffset? ExpiresAt,
+        Guid? ColorId);
 
     public sealed record UpdateNoteRequest(
         string? Title,
         string? Body,
-        DateTimeOffset? ExpiresAt);
+        DateTimeOffset? ExpiresAt,
+        Guid? ColorId,
+        bool RemoveColor = false);
 
     public sealed record ColorDto(Guid Id, string Slug, string Name, string Hex, bool IsDefault);
 
@@ -108,7 +115,11 @@ public static class ClientDtos
             note.Body,
             note.CreatedAt,
             note.UpdatedAt,
-            note.ExpiresAt);
+            note.ExpiresAt,
+            note.ColorId,
+            note.Color?.Slug,
+            note.Color?.Name,
+            note.Color?.Hex);
     }
 
     public static ColorDto ToColorDto(DbColorModels.Color color) =>

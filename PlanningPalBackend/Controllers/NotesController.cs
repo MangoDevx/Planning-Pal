@@ -32,6 +32,7 @@ public sealed class NotesController(IDbContextFactory<AppDb> dbFactory) : Contro
         var notes = await db.Notes
             .AsNoTracking()
             .Where(n => n.UserId == user.Id)
+            .Include(n => n.Color)
             .ToListAsync(cancellationToken);
 
         var now = DateTimeOffset.UtcNow;
@@ -64,6 +65,16 @@ public sealed class NotesController(IDbContextFactory<AppDb> dbFactory) : Contro
             return Unauthorized();
         }
 
+        DbColorModels.Color? color = null;
+        if (request.ColorId.HasValue)
+        {
+            color = await db.Colors.SingleOrDefaultAsync(c => c.Id == request.ColorId.Value, cancellationToken);
+            if (color is null)
+            {
+                return BadRequest("Selected color is not available.");
+            }
+        }
+
         var now = DateTimeOffset.UtcNow;
         var note = new DbNoteModels.Note
         {
@@ -74,11 +85,13 @@ public sealed class NotesController(IDbContextFactory<AppDb> dbFactory) : Contro
             CreatedAt = now,
             UpdatedAt = now,
             ExpiresAt = request.ExpiresAt,
+            ColorId = color?.Id,
         };
 
         db.Notes.Add(note);
         await db.SaveChangesAsync(cancellationToken);
 
+        await db.Entry(note).Reference(n => n.Color).LoadAsync(cancellationToken);
         var dto = ClientDtos.ToNoteDto(note);
         return Created($"/api/notes/{note.Id}", dto);
     }
@@ -105,7 +118,7 @@ public sealed class NotesController(IDbContextFactory<AppDb> dbFactory) : Contro
             return Unauthorized();
         }
 
-        var note = await db.Notes.SingleOrDefaultAsync(n => n.Id == id && n.UserId == user.Id, cancellationToken);
+        var note = await db.Notes.Include(n => n.Color).SingleOrDefaultAsync(n => n.Id == id && n.UserId == user.Id, cancellationToken);
         if (note is null)
         {
             return NotFound();
@@ -122,10 +135,26 @@ public sealed class NotesController(IDbContextFactory<AppDb> dbFactory) : Contro
         }
 
         note.ExpiresAt = request.ExpiresAt;
+
+        if (request.RemoveColor)
+        {
+            note.ColorId = null;
+        }
+        else if (request.ColorId.HasValue)
+        {
+            var color = await db.Colors.SingleOrDefaultAsync(c => c.Id == request.ColorId.Value, cancellationToken);
+            if (color is null)
+            {
+                return BadRequest("Selected color is not available.");
+            }
+            note.ColorId = color.Id;
+        }
+
         note.UpdatedAt = DateTimeOffset.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);
 
+        await db.Entry(note).Reference(n => n.Color).LoadAsync(cancellationToken);
         return Ok(ClientDtos.ToNoteDto(note));
     }
 

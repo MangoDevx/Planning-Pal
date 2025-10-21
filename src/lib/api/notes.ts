@@ -29,7 +29,7 @@ export async function fetchNotes() {
   return res.json() as Promise<NoteDto[]>;
 }
 
-export async function createNote(payload: { title: string; body: string; expiresAt?: Date | null }) {
+export async function createNote(payload: { title: string; body: string; expiresAt?: Date | null; colorId?: string | null }) {
   const res = await fetch(buildUrl("/api/notes"), {
     method: "POST",
     credentials: "include",
@@ -41,6 +41,7 @@ export async function createNote(payload: { title: string; body: string; expires
       Title: payload.title,
       Body: payload.body,
       ExpiresAt: payload.expiresAt ? payload.expiresAt.toISOString() : null,
+      ColorId: payload.colorId ?? null,
     }),
   });
 
@@ -52,7 +53,7 @@ export async function createNote(payload: { title: string; body: string; expires
   return res.json() as Promise<NoteDto>;
 }
 
-export async function updateNote(id: string, payload: { title: string; body: string; expiresAt?: Date | null }) {
+export async function updateNote(id: string, payload: { title: string; body: string; expiresAt?: Date | null; colorId?: string | null; removeColor?: boolean }) {
   const res = await fetch(buildUrl(`/api/notes/${id}`), {
     method: "PUT",
     credentials: "include",
@@ -64,6 +65,8 @@ export async function updateNote(id: string, payload: { title: string; body: str
       Title: payload.title,
       Body: payload.body,
       ExpiresAt: payload.expiresAt ? payload.expiresAt.toISOString() : null,
+      ColorId: payload.colorId ?? null,
+      RemoveColor: payload.removeColor ?? false,
     }),
   });
 

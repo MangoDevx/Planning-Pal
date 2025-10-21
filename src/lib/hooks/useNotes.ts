@@ -41,7 +41,7 @@ export function useNotes() {
     setNonce((n) => n + 1);
   }, []);
 
-  const handleCreate = useCallback(async (payload: { title: string; body: string; expiresAt?: Date | null }) => {
+  const handleCreate = useCallback(async (payload: { title: string; body: string; expiresAt?: Date | null; colorId?: string | null }) => {
     const dto = await createNote(payload);
     setNotes((prev) =>
       [noteDtoToNote(dto), ...prev].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
@@ -49,7 +49,10 @@ export function useNotes() {
   }, []);
 
   const handleUpdate = useCallback(
-    async (id: string, payload: { title: string; body: string; expiresAt?: Date | null }) => {
+    async (
+      id: string,
+      payload: { title: string; body: string; expiresAt?: Date | null; colorId?: string | null; removeColor?: boolean }
+    ) => {
       const dto = await updateNote(id, payload);
       setNotes((prev) =>
         prev

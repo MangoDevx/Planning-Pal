@@ -6,6 +6,10 @@ export type NoteDto = {
   CreatedAt: string;
   UpdatedAt?: string | null;
   ExpiresAt?: string | null;
+  ColorId?: string | null;
+  ColorSlug?: string | null;
+  ColorName?: string | null;
+  ColorHex?: string | null;
 };
 
 export type Note = {
@@ -16,6 +20,10 @@ export type Note = {
   createdAt: Date;
   updatedAt?: Date;
   expiresAt?: Date;
+  colorId?: string;
+  colorSlug?: string;
+  colorName?: string;
+  colorHex?: string;
 };
 
 export function noteDtoToNote(dto: NoteDto): Note {
@@ -31,5 +39,9 @@ export function noteDtoToNote(dto: NoteDto): Note {
     createdAt,
     updatedAt,
     expiresAt,
+    colorId: dto.ColorId ?? undefined,
+    colorSlug: dto.ColorSlug ?? undefined,
+    colorName: dto.ColorName ?? undefined,
+    colorHex: dto.ColorHex ?? undefined,
   };
 }

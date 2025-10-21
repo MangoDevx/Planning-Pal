@@ -47,6 +47,10 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasIndex(n => new { n.UserId, n.CreatedAt });
             e.Property(n => n.Title).HasMaxLength(160);
             e.Property(n => n.Body).HasMaxLength(2000);
+            e.HasOne(n => n.Color)
+                .WithMany()
+                .HasForeignKey(n => n.ColorId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<DbColorModels.Color>(e =>
