@@ -23,6 +23,9 @@
   --mint: oklch(0.80 0.09 155);
   --sky: oklch(0.84 0.12 210);
   --rose: oklch(0.78 0.14 20);
+  --amber: oklch(0.84 0.11 85);
+  --violet: oklch(0.73 0.14 305);
+  --cyan: oklch(0.86 0.07 210);
 }
 
 /* ---------- Base ---------- */
@@ -169,16 +172,28 @@
     @apply text-xs opacity-80;
   }
 
-  .pill--green {
+  .pill--emerald {
     border-color: color-mix(in oklch, var(--mint) 60%, transparent);
   }
 
-  .pill--blue {
+  .pill--indigo {
     border-color: color-mix(in oklch, var(--sky) 60%, transparent);
   }
 
   .pill--rose {
     border-color: color-mix(in oklch, var(--rose) 60%, transparent);
+  }
+
+  .pill--amber {
+    border-color: color-mix(in oklch, var(--amber) 60%, transparent);
+  }
+
+  .pill--violet {
+    border-color: color-mix(in oklch, var(--violet) 60%, transparent);
+  }
+
+  .pill--cyan {
+    border-color: color-mix(in oklch, var(--cyan) 60%, transparent);
   }
 }
 

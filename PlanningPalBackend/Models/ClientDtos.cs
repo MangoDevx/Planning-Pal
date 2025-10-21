@@ -12,7 +12,8 @@ public static class ClientDtos
         string Name,
         DateTimeOffset Time,
         string? Offset,
-        string? Label,
+        Guid? LabelId,
+        string? LabelName,
         string? Color,
         bool? Optional,
         double? Weight,
@@ -36,7 +37,7 @@ public static class ClientDtos
         string Name,
         DateTimeOffset Time,
         string? Offset,
-        string? Label,
+        Guid? LabelId,
         string? Color,
         bool? Optional,
         double? Weight,
@@ -64,6 +65,14 @@ public static class ClientDtos
         string? Body,
         DateTimeOffset? ExpiresAt);
 
+    public sealed record ColorDto(Guid Id, string Slug, string Name, string Hex, bool IsDefault);
+
+    public sealed record LabelDto(Guid Id, Guid UserId, string Name, Guid ColorId, string ColorSlug, string ColorName, string ColorHex);
+
+    public sealed record CreateLabelRequest(string Name, Guid ColorId);
+
+    public sealed record UpdateLabelRequest(string? Name, Guid? ColorId);
+
     public static CalendarDto ToCalendarDto(DbCalendarModels.Calendar calendar)
     {
         var tasks = calendar.Tasks
@@ -73,7 +82,8 @@ public static class ClientDtos
                 t.Name,
                 t.Time,
                 t.Offset,
-                t.Label,
+                t.LabelId,
+                t.LabelName,
                 t.Color,
                 t.Optional,
                 t.Weight,
@@ -100,4 +110,17 @@ public static class ClientDtos
             note.UpdatedAt,
             note.ExpiresAt);
     }
+
+    public static ColorDto ToColorDto(DbColorModels.Color color) =>
+        new(color.Id, color.Slug, color.Name, color.Hex, color.IsDefault);
+
+    public static LabelDto ToLabelDto(DbLabelModels.Label label) =>
+        new(
+            label.Id,
+            label.UserId,
+            label.Name,
+            label.ColorId,
+            label.Color?.Slug ?? string.Empty,
+            label.Color?.Name ?? string.Empty,
+            label.Color?.Hex ?? "");
 }

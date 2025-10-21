@@ -9,8 +9,11 @@ import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import CalendarTaskModal, { CalendarTaskFormValues } from "@/app/components/CalendarTaskModal";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
 import { useCalendars } from "@/lib/hooks/useCalendars";
+import { useColors } from "@/lib/hooks/useColors";
+import { useLabels } from "@/lib/hooks/useLabels";
 import { saveCalendar } from "@/lib/api/calendars";
 import { CalendarTask, taskDtoToCalendarTask } from "@/lib/types/calendar";
+import type { Label } from "@/lib/types/labels";
 import SideRail from "@/app/components/SideRail";
 
 /* --- Mobile side-rail substitute (same pattern as dashboard) --- */
@@ -59,29 +62,38 @@ function toFormValues(task: CalendarTask): CalendarTaskFormValues {
     date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
     time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
     tone: task.tone ?? "indigo",
-    label: task.label,
+    labelId: task.labelId,
     optional: task.optional,
   };
 }
 
-function buildTaskFromForm(values: CalendarTaskFormValues, existing?: CalendarTask, calendarId?: string): CalendarTask {
+function buildTaskFromForm(
+  values: CalendarTaskFormValues,
+  labels: Label[],
+  existing?: CalendarTask,
+  calendarId?: string,
+): CalendarTask {
   const start = combineDateAndTime(values.date, values.time);
   start.setSeconds(0, 0);
   const end = new Date(start);
   end.setHours(end.getHours() + 1);
+
+  const labelDetail = values.labelId ? labels.find((label) => label.id === values.labelId) : undefined;
+  const tone = labelDetail?.colorSlug ?? values.tone;
 
   return {
     id: existing?.id ?? generateId(),
     title: values.title,
     start,
     end,
-    tone: values.tone,
-    label: values.label,
+    tone,
+    color: tone,
+    labelId: labelDetail?.id ?? undefined,
+    labelName: labelDetail?.name ?? (values.labelId ? existing?.labelName : undefined),
     optional: values.optional,
     calendarId: existing?.calendarId ?? calendarId,
     important: existing?.important,
     weight: existing?.weight,
-    color: values.tone,
   };
 }
 
@@ -116,6 +128,19 @@ export default function CalendarBuilderPage() {
     enabled: Boolean(calendarId),
     calendarId,
   });
+  const {
+    colors,
+    isLoading: colorsLoading,
+    error: colorsError,
+  } = useColors();
+  const {
+    labels,
+    isLoading: labelsLoading,
+    error: labelsError,
+    createLabel,
+    updateLabel,
+    deleteLabel,
+  } = useLabels();
 
   useEffect(() => {
     if (!calendarId) {
@@ -161,7 +186,7 @@ export default function CalendarBuilderPage() {
   const handleSubmitTask = (values: CalendarTaskFormValues) => {
     if (!modalState) return;
     const existing = modalState.mode === "edit" ? modalState.task : undefined;
-    const newTask = buildTaskFromForm(values, existing, calendarId);
+    const newTask = buildTaskFromForm(values, labels, existing, calendarId);
     if (modalState.mode === "create") {
       setTasks((prev) => [...prev, newTask].sort(sortByStart));
     } else {
@@ -208,6 +233,22 @@ export default function CalendarBuilderPage() {
   }), [tasks, cursor]);
 
   const modalOpen = Boolean(modalState);
+
+  useEffect(() => {
+    if (labelsLoading) return;
+    const allowed = new Set(labels.map((label) => label.id));
+    setTasks((prev) => {
+      let mutated = false;
+      const next = prev.map((task) => {
+        if (task.labelId && !allowed.has(task.labelId)) {
+          mutated = true;
+          return { ...task, labelId: undefined, labelName: undefined };
+        }
+        return task;
+      });
+      return mutated ? next : prev;
+    });
+  }, [labels, labelsLoading]);
 
   // loading state remains
   if (user === undefined) {
@@ -318,6 +359,15 @@ export default function CalendarBuilderPage() {
         onClose={() => setModalState(null)}
         onSubmit={handleSubmitTask}
         onDelete={modalState?.mode === "edit" ? handleDeleteTask : undefined}
+        colors={colors}
+        colorsError={colorsError}
+        colorsLoading={colorsLoading}
+        labels={labels}
+        labelsError={labelsError}
+        labelsLoading={labelsLoading}
+        onCreateLabel={createLabel}
+        onUpdateLabel={updateLabel}
+        onDeleteLabel={deleteLabel}
       />
     </main>
   );

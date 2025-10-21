@@ -29,17 +29,17 @@ function startOfMonth(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }
 
+const toneClassMap: Record<string, string> = {
+  indigo: "from-indigo-500/20 to-indigo-400/10 text-indigo-100 ring-indigo-300/30",
+  emerald: "from-emerald-500/20 to-emerald-300/10 text-emerald-100 ring-emerald-300/30",
+  rose: "from-rose-500/20 to-rose-300/10 text-rose-100 ring-rose-300/30",
+  amber: "from-amber-500/20 to-amber-300/10 text-amber-100 ring-amber-300/30",
+  violet: "from-violet-500/20 to-violet-300/10 text-violet-100 ring-violet-300/30",
+  cyan: "from-cyan-500/20 to-cyan-300/10 text-cyan-100 ring-cyan-300/30",
+};
+
 function toneToClasses(tone?: Tone) {
-  if (tone === "emerald") {
-    return "from-emerald-100/10 to-emerald-300/10 text-emerald-300 ring-emerald-300/30";
-  }
-  if (tone === "rose") {
-    return "from-rose-100/10 to-rose-300/10 text-rose-300 ring-rose-300/30";
-  }
-  if (tone === "indigo") {
-    return "from-indigo-100/10 to-indigo-300/10 text-indigo-300 ring-indigo-300/30";
-  }
-  return "from-white/5 to-white/10 text-white/80 ring-white/20";
+  return tone ? toneClassMap[tone] ?? "from-white/5 to-white/10 text-white/80 ring-white/20" : "from-white/5 to-white/10 text-white/80 ring-white/20";
 }
 
 function isoDate(d: Date) {

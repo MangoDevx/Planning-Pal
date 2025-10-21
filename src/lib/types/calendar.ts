@@ -1,4 +1,4 @@
-export type Tone = "indigo" | "emerald" | "rose";
+export type Tone = string;
 
 export type CalendarTask = {
   id: string;
@@ -7,7 +7,8 @@ export type CalendarTask = {
   end?: Date;
   tone?: Tone;
   color?: string;
-  label?: string;
+  labelId?: string;
+  labelName?: string;
   calendarId?: string;
   description?: string;
   optional?: boolean;
@@ -18,10 +19,12 @@ export type CalendarTask = {
 };
 
 export type CalendarTaskDto = {
+  Id?: string;
   Name: string;
   Time: string;
   Offset?: string | null;
-  Label?: string | null;
+  LabelId?: string | null;
+  LabelName?: string | null;
   Color?: string | null;
   Optional?: boolean | null;
   Weight?: number | null;
@@ -65,15 +68,6 @@ function parseDateTime(time: string, offset?: string | null) {
   return new Date(time);
 }
 
-function mapColorToTone(color?: string | null): Tone | undefined {
-  if (!color) return undefined;
-  const normalized = color.toLowerCase();
-  if (normalized.includes("emerald") || normalized.includes("green")) return "emerald";
-  if (normalized.includes("rose") || normalized.includes("pink") || normalized.includes("red")) return "rose";
-  if (normalized.includes("indigo") || normalized.includes("blue")) return "indigo";
-  return undefined;
-}
-
 function offsetFromDate(date: Date) {
   if (Number.isNaN(+date)) return null;
   const minutes = -date.getTimezoneOffset();
@@ -91,16 +85,15 @@ export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string):
     end.setHours(end.getHours() + 1);
   }
 
-  const tone = mapColorToTone(dto.Color);
-
   return {
-    id: `${calendarId}-${dto.Name}-${start.toISOString()}`,
+    id: dto.Id ?? `${calendarId}-${dto.Name}-${start.toISOString()}`,
     title: dto.Name,
     start,
     end,
-    tone,
+    tone: dto.Color ?? undefined,
     color: dto.Color ?? undefined,
-    label: dto.Label ?? undefined,
+    labelId: dto.LabelId ?? undefined,
+    labelName: dto.LabelName ?? undefined,
     calendarId,
     optional: dto.Optional ?? undefined,
     weight: dto.Weight ?? undefined,
@@ -112,10 +105,12 @@ export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string):
 
 export function calendarTaskToDto(task: CalendarTask): CalendarTaskDto {
   return {
+    Id: task.id,
     Name: task.title,
     Time: task.start.toISOString(),
     Offset: offsetFromDate(task.start),
-    Label: task.label ?? task.description ?? null,
+    LabelId: task.labelId ?? null,
+    LabelName: task.labelName ?? task.description ?? null,
     Color: task.tone ?? task.color ?? null,
     Optional: task.optional ?? null,
     Weight: task.weight ?? null,

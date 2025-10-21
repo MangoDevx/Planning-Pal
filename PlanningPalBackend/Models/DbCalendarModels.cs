@@ -42,8 +42,10 @@ public static class DbCalendarModels
         [MaxLength(10)]
         public string? Offset { get; set; }
 
+        public Guid? LabelId { get; set; }
+
         [MaxLength(200)]
-        public string? Label { get; set; }
+        public string? LabelName { get; set; }
 
         [MaxLength(50)]
         public string? Color { get; set; }
@@ -58,5 +60,8 @@ public static class DbCalendarModels
         public DateTimeOffset? LastUpdatedAt { get; set; }
 
         public Calendar? Calendar { get; set; }
+
+        [ForeignKey(nameof(LabelId))]
+        public DbLabelModels.Label? Label { get; set; }
     }
 }

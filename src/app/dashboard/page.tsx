@@ -96,8 +96,17 @@ export default function Dashboard() {
     setVisibleMonth(new Date(next.getFullYear(), next.getMonth(), 1));
   };
 
-  const toneToPill = (tone?: string) =>
-    tone === "rose" ? "pill--rose" : tone === "emerald" ? "pill--green" : "pill--blue";
+  const toneToPill = (tone?: string) => {
+    const map: Record<string, string> = {
+      indigo: "pill--indigo",
+      emerald: "pill--emerald",
+      rose: "pill--rose",
+      amber: "pill--amber",
+      violet: "pill--violet",
+      cyan: "pill--cyan",
+    };
+    return map[tone ?? ""] ?? "pill--indigo";
+  };
 
   if (user === undefined) {
     return (

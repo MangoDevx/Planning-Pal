@@ -1,6 +1,8 @@
-﻿using System.Linq;
+﻿using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PlanningPalBackend.Models;
@@ -56,7 +58,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
     }
 
     [HttpPost]
-    public async Task<ActionResult<ClientDtos.CalendarDto>> CreateCalendar([FromBody] ClientDtos.CreateCalendarRequest request)
+    public async Task<ActionResult<ClientDtos.CalendarDto>> CreateCalendar([FromBody] ClientDtos.CreateCalendarRequest request, CancellationToken cancellationToken = default)
     {
         if (request is null)
         {
@@ -69,12 +71,36 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             return Unauthorized();
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync();
-        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.GoogleSubject == subject);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
         if (user is null)
         {
             return Unauthorized();
         }
+
+        var colors = await db.Colors
+            .AsNoTracking()
+            .ToDictionaryAsync(c => c.Slug, c => c, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+        if (colors.Count == 0)
+        {
+            return StatusCode(StatusCodes.Status500InternalServerError, "No colors configured.");
+        }
+
+        var defaultColorSlug = colors.Values.FirstOrDefault(c => c.IsDefault)?.Slug ?? colors.Values.First().Slug;
+
+        var labelIds = (request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
+            .Select(t => t.LabelId)
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToArray();
+
+        var labels = await db.Labels
+            .AsNoTracking()
+            .Include(l => l.Color)
+            .Where(l => labelIds.Contains(l.Id) && l.UserId == user.Id)
+            .ToDictionaryAsync(l => l.Id, l => l, cancellationToken);
 
         var id = request.Id != Guid.Empty ? request.Id : Guid.NewGuid();
 
@@ -88,22 +114,51 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
             UpdatedAt = DateTimeOffset.UtcNow,
         };
 
-        var tasks = (request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
-            .Select(t => new DbCalendarModels.CalendarTask
+        var tasks = new List<DbCalendarModels.CalendarTask>();
+
+        foreach (var reqTask in request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
+        {
+            var name = string.IsNullOrWhiteSpace(reqTask.Name) ? "Untitled task" : reqTask.Name.Trim();
+            var labelId = reqTask.LabelId;
+            DbLabelModels.Label? label = null;
+
+            if (labelId.HasValue)
+            {
+                labels.TryGetValue(labelId.Value, out label);
+            }
+
+            string colorSlug;
+            if (label is not null && label.Color is not null)
+            {
+                colorSlug = label.Color.Slug;
+            }
+            else if (!string.IsNullOrWhiteSpace(reqTask.Color) && colors.TryGetValue(reqTask.Color, out var manualColor))
+            {
+                colorSlug = manualColor.Slug;
+            }
+            else
+            {
+                colorSlug = defaultColorSlug;
+            }
+
+            var task = new DbCalendarModels.CalendarTask
             {
                 Id = Guid.NewGuid(),
                 CalendarId = calendar.Id,
-                Name = string.IsNullOrWhiteSpace(t.Name) ? "Untitled task" : t.Name.Trim(),
-                Time = t.Time,
-                Offset = NormalizeOffset(t.Offset, t.Time),
-                Label = t.Label,
-                Color = t.Color,
-                Optional = t.Optional,
-                Weight = t.Weight,
-                LastUpdatedBy = t.LastUpdatedBy,
-                LastUpdatedAt = t.LastUpdatedAt
-            })
-            .ToList();
+                Name = name,
+                Time = reqTask.Time,
+                Offset = NormalizeOffset(reqTask.Offset, reqTask.Time),
+                LabelId = label?.Id,
+                LabelName = label?.Name,
+                Color = colorSlug,
+                Optional = reqTask.Optional,
+                Weight = reqTask.Weight,
+                LastUpdatedBy = reqTask.LastUpdatedBy,
+                LastUpdatedAt = reqTask.LastUpdatedAt
+            };
+
+            tasks.Add(task);
+        }
 
         foreach (var task in tasks)
         {
@@ -111,7 +166,7 @@ public sealed class CalendarsController(IDbContextFactory<AppDb> dbFactory) : Co
         }
 
         db.Calendars.Add(calendar);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
 
         var dto = ClientDtos.ToCalendarDto(calendar);
         return Created($"/api/calendars/{dto.Id}", dto);
