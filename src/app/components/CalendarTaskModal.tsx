@@ -38,9 +38,9 @@ export default function CalendarTaskModal({
   onSubmit: (values: CalendarTaskFormValues) => void;
   onDelete?: () => void;
   colors: { id: string; slug: string; name: string; hex: string; isDefault: boolean }[];
-  labels: { id: string; name: string; colorId: string; colorSlug: string; colorHex: string; colorName?: string }[];
-  onCreateLabel: (payload: { name: string; colorId: string }) => Promise<string>;
-  onUpdateLabel: (id: string, payload: { name?: string; colorId?: string }) => Promise<void>;
+  labels: { id: string; name: string; colorId?: string; colorSlug?: string; colorHex?: string; colorName?: string }[];
+  onCreateLabel: (payload: { name: string; colorId?: string | null }) => Promise<string>;
+  onUpdateLabel: (id: string, payload: { name?: string; colorId?: string | null; removeColor?: boolean }) => Promise<void>;
   onDeleteLabel: (id: string) => Promise<void>;
   labelsError?: string;
   labelsLoading?: boolean;
@@ -60,14 +60,16 @@ export default function CalendarTaskModal({
 
   const findColorById = (id?: string) => (id ? colors.find((color) => color.id === id) : undefined);
 
-  const handleCreateLabel = async (name: string, colorId: string) => {
+  const handleCreateLabel = async (name: string, colorId?: string | null) => {
     try {
       setCreatingLabel(true);
       setManagerError(undefined);
       const newId = await onCreateLabel({ name, colorId });
-      const color = findColorById(colorId);
-      if (color) {
-        setTone(color.slug);
+      if (colorId) {
+        const color = findColorById(colorId);
+        if (color) {
+          setTone(color.slug);
+        }
       }
       setLabelId(newId);
       setManagerOpen(false);
@@ -78,15 +80,17 @@ export default function CalendarTaskModal({
     }
   };
 
-  const handleUpdateLabel = async (id: string, payload: { name?: string; colorId?: string }) => {
+  const handleUpdateLabel = async (id: string, payload: { name?: string; colorId?: string | null; removeColor?: boolean }) => {
     try {
       setManagerBusyId(id);
       setManagerError(undefined);
       await onUpdateLabel(id, payload);
-      if (payload.colorId && id === labelId) {
-        const color = findColorById(payload.colorId);
-        if (color) {
-          setTone(color.slug);
+      if (id === labelId) {
+        if (payload.colorId) {
+          const color = findColorById(payload.colorId);
+          if (color) {
+            setTone(color.slug);
+          }
         }
       }
     } catch (error) {
@@ -136,7 +140,7 @@ export default function CalendarTaskModal({
   useEffect(() => {
     if (!labelId) return;
     const label = labels.find((l) => l.id === labelId);
-    if (label) {
+    if (label?.colorSlug) {
       setTone(label.colorSlug);
     }
   }, [labelId, labels]);
@@ -263,7 +267,7 @@ export default function CalendarTaskModal({
               value={tone}
               onChange={(e) => setTone(e.target.value as Tone)}
               className="rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white/90 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:opacity-50"
-              disabled={Boolean(labelId) || !colors.length || colorsLoading}
+              disabled={Boolean(labelId && labels.find((item) => item.id === labelId)?.colorSlug) || !colors.length || colorsLoading}
             >
               {colors.length === 0 ? (
                 <option value="">No colors configured</option>
@@ -348,14 +352,14 @@ function formatTime(date: Date) {
 }
 
 type LabelManagerModalProps = {
-  labels: { id: string; name: string; colorId: string; colorSlug: string; colorHex: string; colorName?: string }[];
+  labels: { id: string; name: string; colorId?: string; colorSlug?: string; colorHex?: string; colorName?: string }[];
   colors: { id: string; slug: string; name: string; hex: string; isDefault: boolean }[];
   error?: string;
   busyId: string | null;
   creating: boolean;
   onClose: () => void;
-  onCreate: (name: string, colorId: string) => Promise<void>;
-  onUpdate: (id: string, payload: { name?: string; colorId?: string }) => Promise<void>;
+  onCreate: (name: string, colorId?: string | null) => Promise<void>;
+  onUpdate: (id: string, payload: { name?: string; colorId?: string | null; removeColor?: boolean }) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onError: (message?: string) => void;
 };
@@ -366,14 +370,18 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
   const [newColorId, setNewColorId] = useState(() => colors.find((color) => color.isDefault)?.id ?? colors[0]?.id ?? "");
 
   useEffect(() => {
-    const entries = Object.fromEntries(labels.map((label) => [label.id, { name: label.name, colorId: label.colorId }]));
+    const entries = Object.fromEntries(
+      labels.map((label) => [label.id, { name: label.name, colorId: label.colorId ?? "" }])
+    );
     setDrafts(entries);
   }, [labels]);
 
   useEffect(() => {
     if (!newColorId && colors.length > 0) {
       const defaultColor = colors.find((color) => color.isDefault) ?? colors[0];
-      setNewColorId(defaultColor.id);
+      if (defaultColor) {
+        setNewColorId(defaultColor.id);
+      }
     }
   }, [colors, newColorId]);
 
@@ -387,22 +395,30 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
       onError("Label name cannot be empty.");
       return;
     }
-    const updates: { name?: string; colorId?: string } = {};
+    const updates: { name?: string; colorId?: string | null; removeColor?: boolean } = {};
     if (trimmedName !== label.name) {
       updates.name = trimmedName;
     }
-    if (current.colorId && current.colorId !== label.colorId) {
-      updates.colorId = current.colorId;
+    const originalColorId = label.colorId ?? "";
+    const draftColorId = current.colorId ?? "";
+    if (draftColorId !== originalColorId) {
+      if (draftColorId === "") {
+        updates.colorId = null;
+        updates.removeColor = true;
+      } else {
+        updates.colorId = draftColorId;
+        updates.removeColor = false;
+      }
     }
-    if (!updates.name && !updates.colorId) return;
+    if (!updates.name && updates.removeColor === undefined && updates.colorId === undefined) return;
     await onUpdate(id, updates);
   };
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!newName.trim() || !newColorId) return;
+    if (!newName.trim()) return;
     onError(undefined);
-    await onCreate(newName.trim(), newColorId);
+    await onCreate(newName.trim(), newColorId || null);
     setNewName("");
     const defaultColor = colors.find((color) => color.isDefault) ?? colors[0];
     setNewColorId(defaultColor?.id ?? "");
@@ -448,13 +464,14 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
                   </label>
                   <label className="grid gap-1">
                     <span className="text-[11px] uppercase tracking-wide text-white/50">Color</span>
-                    <select
+                  <select
                       value={draft.colorId}
                       onChange={(event) =>
                         setDrafts((prev) => ({ ...prev, [label.id]: { ...draft, colorId: event.target.value } }))
                       }
                       className="rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white/90 focus:outline-none focus:ring-2 focus:ring-accent/60"
                     >
+                      <option value="">No color</option>
                       {colors.map((color) => (
                         <option key={color.id} value={color.id}>
                           {color.name}
@@ -504,6 +521,7 @@ function LabelManagerModal({ labels, colors, error, busyId, creating, onClose, o
               onChange={(event) => setNewColorId(event.target.value)}
               className="rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white/90 focus:outline-none focus:ring-2 focus:ring-accent/60"
             >
+              <option value="">No color</option>
               {colors.map((color) => (
                 <option key={color.id} value={color.id}>
                   {color.name}

@@ -12,8 +12,7 @@ public static class DbLabelModels
         [Required]
         public Guid UserId { get; set; }
 
-        [Required]
-        public Guid ColorId { get; set; }
+        public Guid? ColorId { get; set; }
 
         [Required, MaxLength(120)]
         public string Name { get; set; } = string.Empty;

@@ -35,7 +35,7 @@ export function useLabels() {
 
   const refresh = useCallback(() => setNonce((value) => value + 1), []);
 
-  const create = useCallback(async (payload: { name: string; colorId: string }) => {
+  const create = useCallback(async (payload: { name: string; colorId?: string | null }) => {
     const dto = await createLabel(payload);
     setLabels((existing) =>
       [...existing, labelDtoToLabel(dto)].sort((a, b) => a.name.localeCompare(b.name))
@@ -43,18 +43,23 @@ export function useLabels() {
     return dto.Id;
   }, []);
 
-  const update = useCallback(async (id: string, payload: { name?: string; colorId?: string }) => {
-    const dto = await updateLabel(id, payload);
-    setLabels((existing) =>
-      existing
-        .map((label) => (label.id === id ? labelDtoToLabel(dto) : label))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    );
-  }, []);
+  const update = useCallback(
+    async (id: string, payload: { name?: string; colorId?: string | null; removeColor?: boolean }) => {
+      const dto = await updateLabel(id, payload);
+      setLabels((existing) =>
+        existing
+          .map((label) => (label.id === id ? labelDtoToLabel(dto) : label))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      );
+    },
+    []
+  );
 
   const remove = useCallback(async (id: string) => {
     await deleteLabel(id);
-    setLabels((existing) => existing.filter((label) => label.id !== id));
+    setLabels((existing) =>
+      existing.filter((label) => label.id !== id)
+    );
   }, []);
 
   const byId = useMemo(() => new Map(labels.map((label) => [label.id, label])), [labels]);

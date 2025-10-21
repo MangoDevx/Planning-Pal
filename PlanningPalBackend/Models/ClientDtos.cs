@@ -67,11 +67,11 @@ public static class ClientDtos
 
     public sealed record ColorDto(Guid Id, string Slug, string Name, string Hex, bool IsDefault);
 
-    public sealed record LabelDto(Guid Id, Guid UserId, string Name, Guid ColorId, string ColorSlug, string ColorName, string ColorHex);
+    public sealed record LabelDto(Guid Id, Guid UserId, string Name, Guid? ColorId, string? ColorSlug, string? ColorName, string? ColorHex);
 
-    public sealed record CreateLabelRequest(string Name, Guid ColorId);
+    public sealed record CreateLabelRequest(string Name, Guid? ColorId);
 
-    public sealed record UpdateLabelRequest(string? Name, Guid? ColorId);
+    public sealed record UpdateLabelRequest(string? Name, Guid? ColorId, bool RemoveColor = false);
 
     public static CalendarDto ToCalendarDto(DbCalendarModels.Calendar calendar)
     {
@@ -120,7 +120,7 @@ public static class ClientDtos
             label.UserId,
             label.Name,
             label.ColorId,
-            label.Color?.Slug ?? string.Empty,
-            label.Color?.Name ?? string.Empty,
-            label.Color?.Hex ?? "");
+            label.Color?.Slug,
+            label.Color?.Name,
+            label.Color?.Hex);
 }

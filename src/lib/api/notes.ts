@@ -8,16 +8,12 @@ function resolveBaseUrl() {
   return base.replace(/\/+$/, "");
 }
 
-function buildUrl(path: string, params?: URLSearchParams) {
-  const base = resolveBaseUrl();
-  const qs = params && Array.from(params.entries()).length > 0 ? `?${params.toString()}` : "";
-  return `${base}${path}${qs}`;
+function buildUrl(path: string) {
+  return `${resolveBaseUrl()}${path}`;
 }
 
-export async function fetchNotes(options: { includeExpired?: boolean } = {}) {
-  const params = new URLSearchParams();
-  if (options.includeExpired) params.set("includeExpired", "true");
-  const res = await fetch(buildUrl("/api/notes", params), {
+export async function fetchNotes() {
+  const res = await fetch(buildUrl("/api/notes"), {
     credentials: "include",
     headers: {
       Accept: "application/json",

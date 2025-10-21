@@ -66,12 +66,6 @@ public sealed class LabelsController(IDbContextFactory<AppDb> dbFactory) : Contr
             return Unauthorized();
         }
 
-        var color = await db.Colors.SingleOrDefaultAsync(c => c.Id == request.ColorId, cancellationToken);
-        if (color is null)
-        {
-            return BadRequest("Selected color is not available.");
-        }
-
         var trimmedName = request.Name.Trim();
         var exists = await db.Labels.AnyAsync(l => l.UserId == user.Id && l.Name.ToLower() == trimmedName.ToLower(), cancellationToken);
         if (exists)
@@ -79,11 +73,21 @@ public sealed class LabelsController(IDbContextFactory<AppDb> dbFactory) : Contr
             return Conflict("A label with that name already exists.");
         }
 
+        DbColorModels.Color? color = null;
+        if (request.ColorId.HasValue)
+        {
+            color = await db.Colors.SingleOrDefaultAsync(c => c.Id == request.ColorId.Value, cancellationToken);
+            if (color is null)
+            {
+                return BadRequest("Selected color is not available.");
+            }
+        }
+
         var label = new DbLabelModels.Label
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
-            ColorId = color.Id,
+            ColorId = color?.Id,
             Name = trimmedName,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
@@ -142,7 +146,11 @@ public sealed class LabelsController(IDbContextFactory<AppDb> dbFactory) : Contr
             label.Name = trimmed;
         }
 
-        if (request.ColorId.HasValue)
+        if (request.RemoveColor)
+        {
+            label.ColorId = null;
+        }
+        else if (request.ColorId.HasValue)
         {
             var color = await db.Colors.SingleOrDefaultAsync(c => c.Id == request.ColorId.Value, cancellationToken);
             if (color is null)

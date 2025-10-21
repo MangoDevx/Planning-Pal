@@ -14,7 +14,7 @@ namespace PlanningPalBackend.Controllers;
 public sealed class NotesController(IDbContextFactory<AppDb> dbFactory) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<ClientDtos.NoteDto>>> GetNotes([FromQuery] bool includeExpired = false, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<IEnumerable<ClientDtos.NoteDto>>> GetNotes(CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(subject))
@@ -29,21 +29,18 @@ public sealed class NotesController(IDbContextFactory<AppDb> dbFactory) : Contro
             return Unauthorized();
         }
 
-        var now = DateTimeOffset.UtcNow;
         var query = db.Notes
             .AsNoTracking()
             .Where(n => n.UserId == user.Id);
-
-        if (!includeExpired)
-        {
-            query = query.Where(n => !n.ExpiresAt.HasValue || n.ExpiresAt > now);
-        }
 
         var notes = await query
             .OrderByDescending(n => n.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return Ok(notes.Select(ClientDtos.ToNoteDto));
+        var now = DateTimeOffset.UtcNow;
+        var visible = notes.Where(n => !n.ExpiresAt.HasValue || n.ExpiresAt.Value > now).ToList();
+
+        return Ok(visible.Select(ClientDtos.ToNoteDto));
     }
 
     [HttpPost]

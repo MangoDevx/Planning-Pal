@@ -27,7 +27,7 @@ export async function fetchLabels() {
   return res.json() as Promise<LabelDto[]>;
 }
 
-export async function createLabel(payload: { name: string; colorId: string }) {
+export async function createLabel(payload: { name: string; colorId?: string | null }) {
   const res = await fetch(buildUrl("/api/labels"), {
     method: "POST",
     credentials: "include",
@@ -37,7 +37,7 @@ export async function createLabel(payload: { name: string; colorId: string }) {
     },
     body: JSON.stringify({
       Name: payload.name,
-      ColorId: payload.colorId,
+      ColorId: payload.colorId ?? null,
     }),
   });
 
@@ -49,7 +49,7 @@ export async function createLabel(payload: { name: string; colorId: string }) {
   return res.json() as Promise<LabelDto>;
 }
 
-export async function updateLabel(id: string, payload: { name?: string; colorId?: string }) {
+export async function updateLabel(id: string, payload: { name?: string; colorId?: string | null; removeColor?: boolean }) {
   const res = await fetch(buildUrl(`/api/labels/${id}`), {
     method: "PUT",
     credentials: "include",
@@ -59,7 +59,8 @@ export async function updateLabel(id: string, payload: { name?: string; colorId?
     },
     body: JSON.stringify({
       Name: payload.name,
-      ColorId: payload.colorId,
+      ColorId: payload.colorId ?? null,
+      RemoveColor: payload.removeColor ?? false,
     }),
   });
 
