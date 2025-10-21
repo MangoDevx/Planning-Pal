@@ -137,7 +137,7 @@ export default function Dashboard() {
       <MobileTools />
 
       <section className="mx-auto w-[min(1500px,96%)] flex-1 py-3">
-        <div className="grid h-full gap-4 md:grid-cols-[260px_1fr] items-stretch">
+        <div className="grid h-full gap-4 md:grid-cols-[auto_minmax(0,1fr)] items-stretch">
           <SideRail />
 
           <div className="grid h-full min-h-0 gap-4 grid-cols-1 md:grid-cols-3 md:[grid-template-rows:minmax(0,1fr)_auto]">

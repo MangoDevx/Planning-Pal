@@ -239,8 +239,8 @@ export default function CalendarsListPage() {
           <Navbar />
         </div>
         <section className="mx-auto w-[min(1500px,96%)] flex-1 py-4">
-          <div className="grid h-full gap-4 md:grid-cols-[260px_1fr] items-start">
-            <div className="hidden md:block self-stretch dash-side rounded-2xl p-3">
+          <div className="grid h-full gap-4 md:grid-cols-[auto_minmax(0,1fr)] items-start">
+            <div className="hidden md:block w-[260px] self-stretch dash-side rounded-2xl p-3">
               <div className="space-y-3">
                 <div className="h-10 rounded bg-white/10" />
                 <div className="h-10 rounded bg-white/10" />
@@ -291,7 +291,7 @@ export default function CalendarsListPage() {
       </div>
       <MobileTools />
       <section className="mx-auto w-[min(1500px,96%)] flex-1 py-4">
-        <div className="grid h-full gap-4 md:grid-cols-[260px_1fr] items-start">
+        <div className="grid h-full gap-4 md:grid-cols-[auto_minmax(0,1fr)] items-start">
           <SideRail />
 
           <div className="flex flex-col gap-4">

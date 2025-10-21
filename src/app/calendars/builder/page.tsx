@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save } from "lucide-react";
+import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save, ChevronRight, MessageCircle, LayoutDashboard } from "lucide-react";
 import Navbar from "@/app/components/Navbar";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import CalendarTaskModal, { CalendarTaskFormValues } from "@/app/components/CalendarTaskModal";
@@ -16,6 +16,26 @@ import { CalendarTask, taskDtoToCalendarTask } from "@/lib/types/calendar";
 import type { Label } from "@/lib/types/labels";
 import SideRail from "@/app/components/SideRail";
 import { buildTonePalette } from "@/lib/utils/colorPalette";
+
+type PresenceParticipant = {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+  accent: string;
+};
+
+// Placeholder presence data while SignalR presence wiring is in progress.
+const presencePlaceholders: PresenceParticipant[] = [
+  { id: "viewer-1", name: "Jordan Lee", accent: "bg-sky-500/90" },
+  { id: "viewer-2", name: "Priya S", accent: "bg-violet-500/90" },
+];
+
+const getInitials = (name: string) => {
+  const segments = name.trim().split(/\s+/);
+  if (!segments.length) return "??";
+  if (segments.length === 1) return segments[0].slice(0, 2).toUpperCase();
+  return `${segments[0][0]}${segments[segments.length - 1][0]}`.toUpperCase();
+};
 
 /* --- Mobile side-rail substitute (same pattern as dashboard) --- */
 function MobileTools() {
@@ -35,6 +55,7 @@ function MobileTools() {
       {open && (
         <div className="mt-2 glass glass-border divide-y divide-white/10">
           <Link href="/" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Home className="h-4 w-4" /> Home</Link>
+          <Link href="/dashboard" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><LayoutDashboard className="h-4 w-4" /> Dashboard</Link>
           <Link href="/calendars" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Calendar className="h-4 w-4" /> Calendars</Link>
           <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><PlusCircle className="h-4 w-4" /> New</Link>
           <Link href="/sessions" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Share2 className="h-4 w-4" /> Sessions</Link>
@@ -141,6 +162,21 @@ function CalendarBuilderPageInner() {
   const [isSaving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string>();
   const [saveError, setSaveError] = useState<string>();
+  const [chatOpen, setChatOpen] = useState(true);
+
+  const presenceParticipants = useMemo<PresenceParticipant[]>(() => {
+    // TODO: Replace with live presence updates from SignalR once calendar sessions broadcast participant state.
+    if (!user || user === null) return presencePlaceholders;
+    return [
+      {
+        id: user.id,
+        name: user.name ?? "You",
+        avatarUrl: user.avatarUrl,
+        accent: "bg-emerald-500/90",
+      },
+      ...presencePlaceholders,
+    ];
+  }, [user]);
 
   const {
     calendar: loadedCalendar,
@@ -255,6 +291,7 @@ function CalendarBuilderPageInner() {
   }), [tasks, cursor]);
 
   const modalOpen = Boolean(modalState);
+  const layoutColumns = chatOpen ? "md:grid-cols-[auto_minmax(0,1fr)_320px]" : "md:grid-cols-[auto_minmax(0,1fr)]";
 
   useEffect(() => {
     if (labelsLoading) return;
@@ -288,30 +325,61 @@ function CalendarBuilderPageInner() {
       <MobileTools />
 
       <section className="mx-auto w-[min(1500px,96%)] pt-4 pb-6">
-        <div className="grid gap-4 md:grid-cols-[260px_1fr] items-stretch min-h-[calc(100svh-140px)]">
+        <div className={`grid gap-4 ${layoutColumns} items-stretch min-h-[calc(100svh-140px)]`}>
           <SideRail />
 
           <div className="min-h-0 flex flex-col gap-4">
-            <div className="flex items-center gap-3 mt-1">
-              {!editingTitle ? (
-                <button
-                  className="text-xl font-semibold text-subheader inline-flex items-center gap-2 hover:opacity-90"
-                  onClick={() => setEditingTitle(true)}
-                  aria-label="Edit title"
-                >
-                  <Pencil className="h-4 w-4 opacity-70" />
-                  {title}
-                </button>
-              ) : (
-                <input
-                  autoFocus
-                  className="text-xl font-semibold text-subheader bg-transparent border-b border-white/20 outline-none"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  onBlur={() => setEditingTitle(false)}
-                  onKeyDown={(e) => e.key === "Enter" && setEditingTitle(false)}
-                />
-              )}
+            <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                {!editingTitle ? (
+                  <button
+                    className="inline-flex items-center gap-2 text-xl font-semibold text-subheader hover:opacity-90"
+                    onClick={() => setEditingTitle(true)}
+                    aria-label="Edit title"
+                  >
+                    <Pencil className="h-4 w-4 opacity-70" />
+                    {title}
+                  </button>
+                ) : (
+                  <input
+                    autoFocus
+                    className="w-full border-b border-white/20 bg-transparent text-xl font-semibold text-subheader outline-none"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    onBlur={() => setEditingTitle(false)}
+                    onKeyDown={(e) => e.key === "Enter" && setEditingTitle(false)}
+                  />
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <div className="flex -space-x-2" aria-label="People viewing this calendar">
+                  {presenceParticipants.map((participant, index) => {
+                    const hasAvatar = Boolean(participant.avatarUrl);
+                    return (
+                      <span
+                        key={participant.id}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full ring-2 ring-white/15 text-xs font-semibold uppercase text-white/90 ${hasAvatar ? "bg-cover bg-center bg-no-repeat" : participant.accent} ${index > 0 ? "-ml-2" : ""}`}
+                        style={hasAvatar ? { backgroundImage: `url(${participant.avatarUrl ?? ""})` } : undefined}
+                        title={participant.name}
+                      >
+                        {!hasAvatar && getInitials(participant.name)}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                {!chatOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setChatOpen(true)}
+                    className="hidden md:inline-flex items-center gap-2 rounded-2xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80 ring-1 ring-white/15 hover:text-white"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Open chat
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="glass glass-border flex flex-col divide-y divide-white/10 overflow-hidden rounded-2xl flex-1">
@@ -358,6 +426,56 @@ function CalendarBuilderPageInner() {
               </div>
             </div>
           </div>
+
+          {chatOpen && (
+            <aside className="hidden md:flex glass glass-border flex-col overflow-hidden rounded-2xl">
+              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-white/90">
+                  <MessageCircle className="h-4 w-4" />
+                  Chat
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(false)}
+                  className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-xs text-white/70 ring-1 ring-white/10 hover:text-white"
+                  aria-label="Collapse chat"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                  Hide
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+                <p className="text-xs italic text-white/60">
+                  No messages yet. When teammates join, this space will keep track of your planning conversation.
+                </p>
+              </div>
+
+              <form
+                className="border-t border-white/10 px-4 py-3"
+                onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                  event.preventDefault();
+                }}
+              >
+                <div className="flex items-center gap-2 rounded-full bg-white/5 px-3 py-2 ring-1 ring-white/10 focus-within:ring-accent">
+                  <input
+                    type="text"
+                    placeholder="Message teammates…"
+                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none"
+                    disabled
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-accent/90 disabled:opacity-70"
+                    disabled
+                  >
+                    Send
+                  </button>
+                </div>
+                {/* TODO: Wire this form to the SignalR chat hub. Chat groups will use the calendar session ID once sessions are available. */}
+              </form>
+            </aside>
+          )}
         </div>
       </section>
 
