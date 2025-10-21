@@ -168,12 +168,12 @@ export default function Dashboard() {
               title="Calendar"
               className="md:col-span-2 md:row-span-1 card-float"
               cardClass="glass glass-border text-white/90 flex flex-col min-h-0 h-full"
-              bodyClassName="min-h-0 flex-1 flex w-full"
+              bodyClassName="min-h-0 flex-1 flex flex-col"
             >
-              <div className="min-h-0 h-[420px] sm:h-[500px] md:h-auto md:flex-1 w-full">
+              <div className="flex h-full min-h-0 flex-col gap-3">
                 {priorityCalendarDetail ? (
                   <>
-                    <div className="mb-3 flex items-center justify-start">
+                    <div className="flex items-center justify-start">
                       <span
                         className="inline-flex items-center gap-2 rounded-full bg-white/8 px-3 py-1 text-[10px] font-semibold text-white/85 ring-1 ring-white/15"
                         title={`Times adjusted to ${priorityTimeZoneLabel}`}
@@ -183,25 +183,27 @@ export default function Dashboard() {
                         {`Times shown in ${priorityTimeZoneLabel}`}
                       </span>
                     </div>
-                    <MonthlyCalendar
-                      variant="dashboard"
-                      isCompact
-                      monthCursor={visibleMonth}
-                      onMonthChange={handleMonthChange}
-                      tasks={visibleTasks}
-                      tonePalette={tonePalette}
-                      isLoading={priorityCalendarLoading}
-                    />
+                    <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-white/10 bg-white/3 p-2">
+                      <MonthlyCalendar
+                        variant="dashboard"
+                        isCompact
+                        monthCursor={visibleMonth}
+                        onMonthChange={handleMonthChange}
+                        tasks={visibleTasks}
+                        tonePalette={tonePalette}
+                        isLoading={priorityCalendarLoading}
+                      />
+                    </div>
                   </>
                 ) : (
                   !priorityCalendarLoading && (
-                    <div className="flex h-full items-center justify-center text-sm text-white/70">
+                    <div className="flex flex-1 items-center justify-center rounded-2xl border border-white/10 bg-white/3 text-sm text-white/70">
                       No priority calendar found.
                     </div>
                   )
                 )}
                 {priorityCalendarError && (
-                  <p className="mt-2 text-xs text-rose-300/80">{priorityCalendarError}</p>
+                  <p className="text-xs text-rose-300/80">{priorityCalendarError}</p>
                 )}
               </div>
             </DashboardCard>
