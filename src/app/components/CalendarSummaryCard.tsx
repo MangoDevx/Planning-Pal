@@ -126,19 +126,13 @@ const CalendarSummaryCard = forwardRef<HTMLDivElement, CalendarSummaryCardProps>
           <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1">
             {tasksCount} {tasksCount === 1 ? "task" : "tasks"}
           </span>
-          {isShared && (
-            <span className="inline-flex items-center gap-2 rounded-xl border border-sky-400/40 bg-sky-500/20 px-3 py-1 text-xs font-semibold text-sky-100">
-              <Share2 className="h-3.5 w-3.5" />
-              Shared {accessLabel === "Editor" ? "· Editor" : "· Viewer"}
-            </span>
-          )}
           <Link
             href={`/calendars/builder?id=${calendar.Id}`}
             className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/10"
-            title="Edit this calendar"
+            title={isOwner || accessLabel === "Editor" ? "Edit this calendar" : "View this calendar"}
           >
             <Pencil className="h-4 w-4 text-sky-400" />
-            Edit
+            {isOwner || accessLabel === "Editor" ? "Edit" : "View"}
           </Link>
           {isOwner && onShare && (
             <button

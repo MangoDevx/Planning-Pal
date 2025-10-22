@@ -156,50 +156,48 @@ const baseCellClass = [
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto rounded-2xl border border-white/12 bg-white/6 p-4 shadow-inner shadow-black/30">
-          {activeTasks.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-white/70">
-              No tasks scheduled for this day.
-            </div>
-          ) : (
-            <ul className="grid gap-2">
-              {activeTasks.map((task) => {
-                const { className: toneClassName, style: toneStyle } = getTonePresentation(task.tone, task.color, palette);
-                const updatedAtLabel = task.lastUpdatedAt ? task.lastUpdatedAt.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : null;
-                const updatedByLabel = task.lastUpdatedByName ?? undefined;
-                return (
-                  <li
-                    key={task.id}
-                    className={`flex flex-col gap-2 rounded-xl px-4 py-3 text-sm text-white/90 shadow-sm shadow-black/25 ${toneClassName}`}
-                    style={toneStyle}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex flex-col gap-1">
-                        <span className="text-xs font-semibold uppercase tracking-wide opacity-80">{timeLabel(task.start)}</span>
-                        <span className="text-base font-semibold text-white/95">{task.title}</span>
-                      </div>
-                      {allowTaskActions && (
-                        <button
-                          type="button"
-                          onClick={() => onEditTask?.(task)}
-                          className="rounded-lg border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/20"
-                        >
-                          Edit
-                        </button>
-                      )}
+        {activeTasks.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center text-sm text-white/70">
+            No tasks scheduled for this day.
+          </div>
+        ) : (
+          <ul className="flex-1 space-y-3 overflow-y-auto pr-1">
+            {activeTasks.map((task) => {
+              const { className: toneClassName, style: toneStyle } = getTonePresentation(task.tone, task.color, palette);
+              const updatedAtLabel = task.lastUpdatedAt ? task.lastUpdatedAt.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : null;
+              const updatedByLabel = task.lastUpdatedByName ?? undefined;
+              return (
+                <li
+                  key={task.id}
+                  className={`flex flex-col gap-2 rounded-xl px-4 py-3 text-sm text-white/90 shadow-sm shadow-black/25 ${toneClassName}`}
+                  style={toneStyle}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs font-semibold uppercase tracking-wide opacity-80">{timeLabel(task.start)}</span>
+                      <span className="text-base font-semibold text-white/95">{task.title}</span>
                     </div>
-                    {(updatedByLabel || updatedAtLabel) && (
-                      <p className="text-[11px] text-white/65">
-                        {updatedByLabel ? `Updated by ${updatedByLabel}` : "Updated"}
-                        {updatedAtLabel ? ` · ${updatedAtLabel}` : ""}
-                      </p>
+                    {allowTaskActions && (
+                      <button
+                        type="button"
+                        onClick={() => onEditTask?.(task)}
+                        className="rounded-lg border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/20"
+                      >
+                        Edit
+                      </button>
                     )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+                  </div>
+                  {(updatedByLabel || updatedAtLabel) && (
+                    <p className="text-[11px] text-white/65">
+                      {updatedByLabel ? `Updated by ${updatedByLabel}` : "Updated"}
+                      {updatedAtLabel ? ` · ${updatedAtLabel}` : ""}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     );
   }
