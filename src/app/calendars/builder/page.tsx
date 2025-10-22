@@ -679,13 +679,17 @@ function CalendarBuilderPageInner() {
     }
   };
 
-  const visibleTasks = useMemo(() => tasks.filter((task) => {
-    if (task.status === "deleted") return false;
-    return (
-      task.start.getFullYear() === cursor.getFullYear() &&
-      task.start.getMonth() === cursor.getMonth()
-    );
-  }), [tasks, cursor]);
+  const visibleTasks = useMemo(() => {
+    const byId = new Map<string, CalendarTask>();
+    for (const task of tasks) {
+      if (task.status === "deleted") continue;
+      if (task.start.getFullYear() !== cursor.getFullYear()) continue;
+      if (task.start.getMonth() !== cursor.getMonth()) continue;
+      const key = task.id ?? `${task.title}-${task.start.toISOString()}`;
+      byId.set(key, task);
+    }
+    return Array.from(byId.values()).sort(sortByStart);
+  }, [tasks, cursor]);
 
   const modalOpen = Boolean(modalState);
   const layoutColumns = chatOpen
