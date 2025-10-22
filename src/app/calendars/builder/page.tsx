@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save, ChevronRight, MessageCircle, LayoutDashboard, Globe2 } from "lucide-react";
+import type { HubConnection } from "@microsoft/signalr";
+import { HubConnectionBuilder } from "@microsoft/signalr";
 import MonthlyCalendar from "@/app/components/MonthlyCalendar";
 import CalendarTaskModal, { CalendarTaskFormValues } from "@/app/components/CalendarTaskModal";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
@@ -19,6 +21,8 @@ import { buildTonePalette } from "@/lib/utils/colorPalette";
 import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
 import ShareCalendarModal from "@/app/components/ShareCalendarModal";
 import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
+import { getApiBaseUrl } from "@/lib/utils/apiBase";
+import type { CalendarPresenceSnapshotDto, CalendarPresenceParticipantDto } from "@/lib/types/realtime";
 
 type PresenceParticipant = {
   id: string;
@@ -36,18 +40,68 @@ type ChatMessageDto = {
   Content: string;
 };
 
-// Placeholder presence data while SignalR presence wiring is in progress.
-const presencePlaceholders: PresenceParticipant[] = [
-  { id: "viewer-1", name: "Jordan Lee", accent: "bg-sky-500/90" },
-  { id: "viewer-2", name: "Priya S", accent: "bg-violet-500/90" },
-];
-
 const getInitials = (name: string) => {
   const segments = name.trim().split(/\s+/);
   if (!segments.length) return "??";
   if (segments.length === 1) return segments[0].slice(0, 2).toUpperCase();
   return `${segments[0][0]}${segments[segments.length - 1][0]}`.toUpperCase();
 };
+
+const presenceAccentPalette = [
+  "bg-emerald-500/90",
+  "bg-sky-500/90",
+  "bg-violet-500/90",
+  "bg-amber-500/90",
+  "bg-rose-500/90",
+  "bg-cyan-500/90",
+  "bg-indigo-500/90",
+] as const;
+
+function accentFromId(identifier: string) {
+  let hash = 0;
+  for (let i = 0; i < identifier.length; i += 1) {
+    hash = (hash * 31 + identifier.charCodeAt(i)) >>> 0;
+  }
+  return presenceAccentPalette[hash % presenceAccentPalette.length];
+}
+
+type MinimalUser = { id?: string | null; name?: string | null; avatarUrl?: string | null };
+
+function participantFromUser(user: MinimalUser): PresenceParticipant {
+  const id = user.id ?? "self";
+  const name = user.name ?? "You";
+  return {
+    id,
+    name,
+    avatarUrl: user.avatarUrl ?? undefined,
+    accent: accentFromId(id),
+  };
+}
+
+function participantFromDto(dto: CalendarPresenceParticipantDto): PresenceParticipant {
+  return {
+    id: dto.UserId,
+    name: dto.Name,
+    avatarUrl: dto.AvatarUrl ?? undefined,
+    accent: accentFromId(dto.UserId),
+  };
+}
+
+function mergePresenceSnapshot(snapshot: CalendarPresenceSnapshotDto, selfParticipant: PresenceParticipant): PresenceParticipant[] {
+  const dedup = new Map<string, PresenceParticipant>();
+  dedup.set(selfParticipant.id, selfParticipant);
+  snapshot.Participants.forEach((participant) => {
+    dedup.set(participant.UserId, participantFromDto(participant));
+  });
+
+  const participants = Array.from(dedup.values());
+  participants.sort((a, b) => {
+    if (a.id === selfParticipant.id) return -1;
+    if (b.id === selfParticipant.id) return 1;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  });
+  return participants;
+}
 
 /* --- Mobile side-rail substitute (same pattern as dashboard) --- */
 function MobileTools() {
@@ -222,19 +276,87 @@ function CalendarBuilderPageInner() {
   const [chatMessages, setChatMessages] = useState<ChatMessageDto[]>([]);
   const chatSeeded = useRef(false);
 
-  const presenceParticipants = useMemo<PresenceParticipant[]>(() => {
-    // TODO: Replace with live presence updates from SignalR once calendar sessions broadcast participant state.
-    if (!user || user === null) return presencePlaceholders;
-    return [
-      {
-        id: user.id,
-        name: user.name ?? "You",
-        avatarUrl: user.avatarUrl,
-        accent: "bg-emerald-500/90",
-      },
-      ...presencePlaceholders,
-    ];
+  const [presenceParticipants, setPresenceParticipants] = useState<PresenceParticipant[]>([]);
+  const presenceConnectionRef = useRef<HubConnection | null>(null);
+  const joinedCalendarIdRef = useRef<string | undefined>(undefined);
+  const selfParticipant = useMemo(() => {
+    if (!user || user === null) return null;
+    return participantFromUser(user);
   }, [user]);
+
+
+  useEffect(() => {
+    const existingConnection = presenceConnectionRef.current;
+
+    if (!selfParticipant) {
+      setPresenceParticipants([]);
+      if (existingConnection) {
+        presenceConnectionRef.current = null;
+        joinedCalendarIdRef.current = undefined;
+        existingConnection.stop().catch(() => undefined);
+      }
+      return undefined;
+    }
+
+    if (!calendarId) {
+      setPresenceParticipants([selfParticipant]);
+      if (existingConnection) {
+        presenceConnectionRef.current = null;
+        joinedCalendarIdRef.current = undefined;
+        existingConnection.stop().catch(() => undefined);
+      }
+      return undefined;
+    }
+
+    const apiBase = getApiBaseUrl();
+    const connection = new HubConnectionBuilder()
+      .withUrl(`${apiBase}/hubs/calendar`, { withCredentials: true })
+      .withAutomaticReconnect()
+      .build();
+
+    presenceConnectionRef.current = connection;
+    joinedCalendarIdRef.current = calendarId;
+    setPresenceParticipants([selfParticipant]);
+
+    let active = true;
+
+    const handleSnapshot = (snapshot: CalendarPresenceSnapshotDto) => {
+      if (!active || snapshot.CalendarId !== calendarId) return;
+      setPresenceParticipants(mergePresenceSnapshot(snapshot, selfParticipant));
+    };
+
+    connection.on("PresenceSnapshot", handleSnapshot);
+    connection.onreconnected(() => {
+      const joinedId = joinedCalendarIdRef.current;
+      if (joinedId) {
+        connection.invoke("JoinCalendar", joinedId).catch(() => undefined);
+      }
+    });
+
+    connection
+      .start()
+      .then(() => connection.invoke("JoinCalendar", calendarId))
+      .catch((error) => {
+        console.error("Failed to start calendar hub:", error);
+        if (active) {
+          setPresenceParticipants([selfParticipant]);
+        }
+      });
+
+    return () => {
+      active = false;
+      connection.off("PresenceSnapshot", handleSnapshot);
+      const joinedId = joinedCalendarIdRef.current;
+      if (joinedId) {
+        connection.invoke("LeaveCalendar", joinedId).catch(() => undefined);
+      }
+      joinedCalendarIdRef.current = undefined;
+      connection.stop().catch(() => undefined);
+      if (presenceConnectionRef.current === connection) {
+        presenceConnectionRef.current = null;
+      }
+    };
+  }, [calendarId, selfParticipant]);
 
   const {
     calendar: loadedCalendar,
