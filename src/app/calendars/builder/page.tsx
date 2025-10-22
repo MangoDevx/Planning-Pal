@@ -22,7 +22,7 @@ import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
 import ShareCalendarModal from "@/app/components/ShareCalendarModal";
 import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
 import { getApiBaseUrl } from "@/lib/utils/apiBase";
-import type { CalendarPresenceSnapshotDto, CalendarPresenceParticipantDto } from "@/lib/types/realtime";
+import type { CalendarPresenceSnapshotDto, CalendarPresenceParticipantDto, CalendarChatMessageDto } from "@/lib/types/realtime";
 
 type PresenceParticipant = {
   id: string;
@@ -32,12 +32,12 @@ type PresenceParticipant = {
 };
 
 type ChatMessageDto = {
-  UserID: string;
-  User: string;
-  AvatarUrl?: string | null;
-  CalendarID: string;
-  TimeSent: string;
-  Content: string;
+  calendarId: string;
+  userId: string;
+  userName: string;
+  avatarUrl?: string | null;
+  sentAt: string;
+  content: string;
 };
 
 const getInitials = (name: string) => {
@@ -101,6 +101,17 @@ function mergePresenceSnapshot(snapshot: CalendarPresenceSnapshotDto, selfPartic
     return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   });
   return participants;
+}
+
+function mapChatMessage(message: CalendarChatMessageDto): ChatMessageDto {
+  return {
+    calendarId: message.CalendarId,
+    userId: message.UserId,
+    userName: message.UserName,
+    avatarUrl: message.AvatarUrl ?? undefined,
+    sentAt: message.SentAt,
+    content: message.Content,
+  };
 }
 
 /* --- Mobile side-rail substitute (same pattern as dashboard) --- */
@@ -274,10 +285,11 @@ function CalendarBuilderPageInner() {
   const [chatOpen, setChatOpen] = useState(true);
   const [chatDraft, setChatDraft] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessageDto[]>([]);
-  const chatSeeded = useRef(false);
+  const [isRealtimeReady, setRealtimeReady] = useState(false);
+  const seenChatMessageKeys = useRef<Set<string>>(new Set());
 
   const [presenceParticipants, setPresenceParticipants] = useState<PresenceParticipant[]>([]);
-  const presenceConnectionRef = useRef<HubConnection | null>(null);
+  const hubConnectionRef = useRef<HubConnection | null>(null);
   const joinedCalendarIdRef = useRef<string | undefined>(undefined);
   const selfParticipant = useMemo(() => {
     if (!user || user === null) return null;
@@ -286,12 +298,13 @@ function CalendarBuilderPageInner() {
 
 
   useEffect(() => {
-    const existingConnection = presenceConnectionRef.current;
+    const existingConnection = hubConnectionRef.current;
 
     if (!selfParticipant) {
       setPresenceParticipants([]);
+      setRealtimeReady(false);
       if (existingConnection) {
-        presenceConnectionRef.current = null;
+        hubConnectionRef.current = null;
         joinedCalendarIdRef.current = undefined;
         existingConnection.stop().catch(() => undefined);
       }
@@ -300,8 +313,9 @@ function CalendarBuilderPageInner() {
 
     if (!calendarId) {
       setPresenceParticipants([selfParticipant]);
+      setRealtimeReady(false);
       if (existingConnection) {
-        presenceConnectionRef.current = null;
+        hubConnectionRef.current = null;
         joinedCalendarIdRef.current = undefined;
         existingConnection.stop().catch(() => undefined);
       }
@@ -314,9 +328,10 @@ function CalendarBuilderPageInner() {
       .withAutomaticReconnect()
       .build();
 
-    presenceConnectionRef.current = connection;
+    hubConnectionRef.current = connection;
     joinedCalendarIdRef.current = calendarId;
     setPresenceParticipants([selfParticipant]);
+    setRealtimeReady(false);
 
     let active = true;
 
@@ -325,35 +340,73 @@ function CalendarBuilderPageInner() {
       setPresenceParticipants(mergePresenceSnapshot(snapshot, selfParticipant));
     };
 
+    const handleChatMessage = (message: CalendarChatMessageDto) => {
+      if (!active || message.CalendarId !== calendarId) return;
+      const messageKey = `${message.UserId}-${message.SentAt}-${message.Content}`;
+      if (seenChatMessageKeys.current.has(messageKey)) return;
+      seenChatMessageKeys.current.add(messageKey);
+      setChatMessages((prev) => {
+        const next = [...prev, mapChatMessage(message)];
+        next.sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime());
+        return next;
+      });
+    };
+
     connection.on("PresenceSnapshot", handleSnapshot);
-    connection.onreconnected(() => {
+    connection.on("ChatMessageReceived", handleChatMessage);
+    connection.onreconnecting(() => {
+      if (!active) return;
+      setRealtimeReady(false);
+    });
+    connection.onreconnected(async () => {
+      if (!active) return;
       const joinedId = joinedCalendarIdRef.current;
       if (joinedId) {
-        connection.invoke("JoinCalendar", joinedId).catch(() => undefined);
+        try {
+          await connection.invoke("JoinCalendar", joinedId);
+        } catch {
+          // ignore rejoin failures; the caller will retry on next reconnect
+        }
       }
+      if (active) {
+        setRealtimeReady(true);
+      }
+    });
+    connection.onclose(() => {
+      if (!active) return;
+      setRealtimeReady(false);
     });
 
     connection
       .start()
-      .then(() => connection.invoke("JoinCalendar", calendarId))
+      .then(async () => {
+        if (!active) return;
+        await connection.invoke("JoinCalendar", calendarId);
+        if (active) {
+          setRealtimeReady(true);
+        }
+      })
       .catch((error) => {
         console.error("Failed to start calendar hub:", error);
         if (active) {
           setPresenceParticipants([selfParticipant]);
+          setRealtimeReady(false);
         }
       });
 
     return () => {
       active = false;
       connection.off("PresenceSnapshot", handleSnapshot);
+      connection.off("ChatMessageReceived", handleChatMessage);
       const joinedId = joinedCalendarIdRef.current;
       if (joinedId) {
         connection.invoke("LeaveCalendar", joinedId).catch(() => undefined);
       }
       joinedCalendarIdRef.current = undefined;
       connection.stop().catch(() => undefined);
-      if (presenceConnectionRef.current === connection) {
-        presenceConnectionRef.current = null;
+      setRealtimeReady(false);
+      if (hubConnectionRef.current === connection) {
+        hubConnectionRef.current = null;
       }
     };
   }, [calendarId, selfParticipant]);
@@ -399,6 +452,11 @@ function CalendarBuilderPageInner() {
     deleteLabel,
   } = useLabels();
   const tonePalette = useMemo(() => buildTonePalette(colors), [colors]);
+
+  useEffect(() => {
+    seenChatMessageKeys.current.clear();
+    setChatMessages([]);
+  }, [calendarId]);
 
   useEffect(() => {
     if (!calendarId) {
@@ -476,6 +534,20 @@ function CalendarBuilderPageInner() {
     setModalState(null);
   };
 
+  const handleChatSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = chatDraft.trim();
+    if (!trimmed || !calendarId || !isRealtimeReady) return;
+    const connection = hubConnectionRef.current;
+    if (!connection) return;
+
+    connection.invoke("SendChatMessage", calendarId, trimmed).catch((error) => {
+      console.error("Failed to send chat message:", error);
+    });
+
+    setChatDraft("");
+  };
+
   const handleSave = async () => {
     if (!canEdit) return;
     setSaving(true);
@@ -513,6 +585,8 @@ function CalendarBuilderPageInner() {
   const layoutColumns = chatOpen
     ? "md:grid-cols-[auto_minmax(0,1fr)_320px]"
     : "md:grid-cols-[auto_minmax(0,1fr)]";
+  const chatIsConnected = Boolean(calendarId) && isRealtimeReady;
+  const chatSendDisabled = !chatIsConnected || !chatDraft.trim();
 
   useEffect(() => {
     if (labelsLoading) return;
@@ -529,31 +603,6 @@ function CalendarBuilderPageInner() {
       return mutated ? next : prev;
     });
   }, [labels, labelsLoading]);
-
-  useEffect(() => {
-    if (chatSeeded.current) return;
-    if (!user) return;
-    // TODO: Replace seeded chat messages with real data once chat persistence is implemented.
-    const now = new Date();
-    const otherUser: ChatMessageDto = {
-      UserID: "team-42",
-      User: "Jordan Lee",
-      AvatarUrl: null,
-      CalendarID: calendarId ?? "local-draft",
-      TimeSent: new Date(now.getTime() - 5 * 60 * 1000).toISOString(),
-      Content: "Morning! Dropped in the updated marketing milestones—feel free to tweak if they look off.",
-    };
-    const selfMessage: ChatMessageDto = {
-      UserID: user.id ?? "anonymous",
-      User: user.name ?? "You",
-      AvatarUrl: user.avatarUrl ?? null,
-      CalendarID: calendarId ?? "local-draft",
-      TimeSent: new Date(now.getTime() - 2 * 60 * 1000).toISOString(),
-      Content: "Perfect, thanks! I’m adding the product launch tasks now so we can review timelines.",
-    };
-    setChatMessages([otherUser, selfMessage]);
-    chatSeeded.current = true;
-  }, [user, calendarId]);
 
   // loading state remains
   if (user === undefined) {
@@ -739,18 +788,20 @@ function CalendarBuilderPageInner() {
               <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
                 {chatMessages.length === 0 ? (
                   <p className="text-xs italic text-white/60">
-                    No messages yet. When teammates join, this space will keep track of your planning conversation.
+                    {chatIsConnected
+                      ? "No messages yet. When teammates join, this space will keep track of your planning conversation."
+                      : "Connect to a shared calendar to start chatting with your collaborators."}
                   </p>
                 ) : (
                   chatMessages.map((message) => {
-                    const hasAvatar = Boolean(message.AvatarUrl);
-                    const initials = getInitials(message.User);
-                    const isSelf = user?.id ? message.UserID === user.id : false;
-                    const timestamp = formatMessageTimestamp(message.TimeSent);
-                    const avatar = hasAvatar && message.AvatarUrl ? (
+                    const hasAvatar = Boolean(message.avatarUrl);
+                    const initials = getInitials(message.userName);
+                    const isSelf = user?.id ? message.userId === user.id : false;
+                    const timestamp = formatMessageTimestamp(message.sentAt);
+                    const avatar = hasAvatar && message.avatarUrl ? (
                       <Image
-                        src={message.AvatarUrl}
-                        alt={`${message.User}'s avatar`}
+                        src={message.avatarUrl}
+                        alt={`${message.userName}'s avatar`}
                         referrerPolicy="no-referrer"
                         width={32}
                         height={32}
@@ -759,21 +810,21 @@ function CalendarBuilderPageInner() {
                     ) : (
                       <span
                         className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ring-1 ring-white/15 bg-white/10 text-[11px] font-semibold text-white aspect-square"
-                        title={message.User}
+                        title={message.userName}
                       >
                         {initials}
                       </span>
                     );
 
                     return (
-                      <div key={`${message.UserID}-${message.TimeSent}`} className={`flex px-1 ${isSelf ? "justify-end" : "justify-start"}`}>
+                      <div key={`${message.userId}-${message.sentAt}`} className={`flex px-1 ${isSelf ? "justify-end" : "justify-start"}`}>
                         <div className={`flex max-w-[92%] flex-col gap-1 ${isSelf ? "items-end text-right" : "items-start text-left"}`}>
                           <div className="flex items-center gap-3">
                             {!isSelf && avatar}
                             <div
                               className={`w-fit rounded-3xl px-4 py-2 text-xs ${isSelf ? "bg-emerald-400/80 text-emerald-950 ml-8" : "bg-white/10 text-white/90 mr-8"}`}
                             >
-                              {message.Content}
+                              {message.content}
                             </div>
                             {isSelf && avatar}
                           </div>
@@ -787,42 +838,25 @@ function CalendarBuilderPageInner() {
 
               <form
                 className="border-t border-white/10 px-6 py-4"
-                onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                  event.preventDefault();
-                  const trimmed = chatDraft.trim();
-                  if (!trimmed) return;
-                  const nowIso = new Date().toISOString();
-                  const currentUserName = user?.name ?? "You";
-                  const calendarKey = calendarId ?? "local-draft";
-                  const dto: ChatMessageDto = {
-                    UserID: user?.id ?? "anonymous",
-                    User: currentUserName,
-                    AvatarUrl: user?.avatarUrl ?? null,
-                    CalendarID: calendarKey,
-                    TimeSent: nowIso,
-                    Content: trimmed,
-                  };
-                  setChatMessages((prev) => [...prev, dto]);
-                  setChatDraft("");
-                }}
+                onSubmit={handleChatSubmit}
               >
                 <div className="flex items-center gap-2 rounded-full bg-white/5 px-3 py-2 ring-1 ring-white/10 focus-within:ring-accent">
                   <input
                     type="text"
                     placeholder="Message teammates…"
-                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none"
+                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none disabled:opacity-60"
                     value={chatDraft}
                     onChange={(event) => setChatDraft(event.target.value)}
+                    disabled={!chatIsConnected}
                   />
                   <button
                     type="submit"
                     className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-accent/90 disabled:opacity-70"
-                    disabled={!chatDraft.trim()}
+                    disabled={chatSendDisabled}
                   >
                     Send
                   </button>
                 </div>
-                {/* TODO: Wire this form to the SignalR chat hub. Chat groups will use the calendar session ID once sessions are available. */}
               </form>
             </aside>
           )}
