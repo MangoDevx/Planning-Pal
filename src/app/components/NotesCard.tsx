@@ -84,7 +84,7 @@ export default function NotesCard({ className = "", cardClassName = "" }: NotesC
 
   return (
     <DashboardCard
-      title="Notes"
+      title={`Notes (${notesToDisplay.length})`}
       className={`card-float ${className}`}
       cardClass={`glass glass-border text-white/90 flex flex-col ${cardClassName}`}
       bodyClassName="flex-1 flex flex-col gap-3 min-h-0"

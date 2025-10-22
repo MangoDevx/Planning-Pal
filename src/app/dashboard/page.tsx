@@ -145,11 +145,11 @@ export default function Dashboard() {
       </div>
       <MobileTools />
 
-      <section className="mx-auto w-[min(1500px,96%)] flex-1 py-3">
+      <section className="mx-auto w-[min(1500px,96%)] flex-1 py-6">
         <div className="grid h-full gap-4 md:grid-cols-[auto_minmax(0,1fr)] items-stretch">
           <SideRail />
 
-          <div className="grid h-full min-h-0 gap-4 grid-cols-1 md:grid-cols-3 md:[grid-template-rows:minmax(0,1fr)_auto]">
+          <div className="grid h-full min-h-0 gap-4 grid-cols-1 md:grid-cols-3 md:[grid-template-rows:repeat(2,minmax(0,1fr))]">
             <DashboardCard title="Today" className="md:col-span-1 md:row-span-1 card-float" cardClass="glass glass-border text-white/90">
               <ul className="grid gap-2">
                 {todaysEvents.length === 0 && <li className="text-white/60 text-sm">No events today</li>}
@@ -212,10 +212,10 @@ export default function Dashboard() {
             <NotesCard className="md:col-span-1 md:row-span-1" cardClassName="max-h-full" />
 
             <DashboardCard
-              title="Important events"
+              title={`Important events (${importantEvents.length})`}
               className="md:col-span-1 md:row-span-1 card-float"
-              cardClass="glass glass-border text-white/90"
-              bodyClassName="max-h-60 min-h-0 overflow-y-auto pr-1"
+              cardClass="glass glass-border text-white/90 flex flex-col"
+              bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1"
             >
               <ul className="grid gap-2">
                 {importantEvents.length === 0 && <li className="text-white/60 text-sm">No highlighted tasks</li>}
@@ -231,10 +231,10 @@ export default function Dashboard() {
             </DashboardCard>
 
             <DashboardCard
-              title="Upcoming events"
+              title={`Upcoming events (${upcomingEvents.length})`}
               className="md:col-span-1 md:row-span-1 card-float"
-              cardClass="glass glass-border text-white/90"
-              bodyClassName="max-h-60 min-h-0 overflow-y-auto pr-1"
+              cardClass="glass glass-border text-white/90 flex flex-col"
+              bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1"
             >
               <ul className="grid gap-2">
                 {upcomingEvents.length === 0 && <li className="text-white/60 text-sm">Nothing upcoming</li>}
