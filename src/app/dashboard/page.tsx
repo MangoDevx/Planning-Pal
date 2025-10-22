@@ -98,9 +98,10 @@ export default function Dashboard() {
   const todaysEvents = useMemo(() => deriveToday(allTasks), [allTasks]);
   const upcomingEvents = useMemo(() => deriveUpcoming(allTasks), [allTasks]);
   const importantEvents = useMemo(() => {
-    const flagged = deriveImportant(allTasks, 3);
+    const nonOptional = allTasks.filter((task) => !task.optional);
+    const flagged = deriveImportant(nonOptional, 3);
     if (flagged.length > 0) return flagged;
-    return allTasks.slice(0, Math.min(3, allTasks.length));
+    return nonOptional.slice(0, Math.min(3, nonOptional.length));
   }, [allTasks]);
 
   const handleMonthChange = (next: Date) => {
