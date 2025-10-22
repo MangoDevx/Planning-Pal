@@ -304,6 +304,10 @@ const baseCellClass = [
               >
                 {visibleItems.map((task) => {
                   const { className: itemToneClass, style: itemToneStyle } = getTonePresentation(task.tone, task.color, palette);
+                  const textClass =
+                    variant === "dashboard"
+                      ? "flex-1 whitespace-nowrap overflow-hidden text-ellipsis"
+                      : "flex-1 whitespace-normal break-words";
                   return allowTaskActions ? (
                     <button
                       key={task.id}
@@ -316,7 +320,7 @@ const baseCellClass = [
                       style={itemToneStyle}
                       title={`${task.title} • ${timeLabel(task.start)}`}
                     >
-                      <span className="flex-1 whitespace-normal break-words">{task.title}</span>
+                      <span className={textClass}>{task.title}</span>
                     </button>
                   ) : (
                     <div
@@ -325,7 +329,7 @@ const baseCellClass = [
                       style={itemToneStyle}
                       title={`${task.title} • ${timeLabel(task.start)}`}
                     >
-                      <span className="flex-1 whitespace-normal break-words">{task.title}</span>
+                      <span className={textClass}>{task.title}</span>
                     </div>
                   );
                 })}
