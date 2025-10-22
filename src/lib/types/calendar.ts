@@ -1,5 +1,12 @@
 export type Tone = string;
 
+export type CalendarPermissionLevel = 0 | 1;
+
+export const CALENDAR_PERMISSION = {
+  Viewer: 0 as CalendarPermissionLevel,
+  Editor: 1 as CalendarPermissionLevel,
+} as const;
+
 export type CalendarTask = {
   id: string;
   title: string;
@@ -52,11 +59,31 @@ export type CalendarDto = {
   ResolvedTimeZone?: string | null;
   TaskCount?: number;
   Tasks: CalendarTaskDto[];
+  IsOwner?: boolean;
+  SessionId?: string | null;
+  AccessLevel?: CalendarPermissionLevel;
 };
 
 export type CalendarsResponse = {
   UserID: string;
   Calendars: CalendarDto[];
+};
+
+export type CalendarShareDto = {
+  Id: string;
+  CalendarId: string;
+  UserId: string;
+  IsOwner: boolean;
+  Email?: string | null;
+  Name?: string | null;
+  AvatarUrl?: string | null;
+  Permission: CalendarPermissionLevel;
+  CreatedAt: string;
+  LastSeenAt?: string | null;
+  ShareToken?: string | null;
+  ShareTokenExpiresAt?: string | null;
+  RevokedAt?: string | null;
+  RevokedByUserId?: string | null;
 };
 
 function normalizeOffset(offset?: string | null) {

@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 import SideRail from "@/app/components/SideRail";
 import CalendarSummaryCard from "@/app/components/CalendarSummaryCard";
+import ShareCalendarModal from "@/app/components/ShareCalendarModal";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
 import { useCalendars } from "@/lib/hooks/useCalendars";
 import type { CalendarDto } from "@/lib/api/calendars";
-import { setPriorityCalendar } from "@/lib/api/calendars";
+import { deleteCalendar, setPriorityCalendar, leaveCalendarSession } from "@/lib/api/calendars";
+import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
 
 type PriorityDraft = Record<string, boolean>;
 type FeedbackState = { kind: "success" | "error"; message: string } | null;
@@ -73,6 +75,19 @@ export default function CalendarsListPage() {
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const previousPositions = useRef<Record<string, DOMRect>>({});
+  const [shareTarget, setShareTarget] = useState<CalendarDto | null>(null);
+
+  const shareOpen = Boolean(shareTarget && (shareTarget.IsOwner ?? false));
+  const shareCalendarId = shareOpen && shareTarget ? shareTarget.Id : undefined;
+  const shareCalendarName = shareTarget ? getCalendarName(shareTarget) : "";
+  const {
+    shares,
+    isLoading: sharesLoading,
+    error: sharesError,
+    invite: inviteShare,
+    changePermission: updateSharePermission,
+    revoke: revokeShare,
+  } = useCalendarShares(shareCalendarId, { enabled: shareOpen });
 
   useEffect(() => {
     const next: PriorityDraft = {};
@@ -151,13 +166,44 @@ export default function CalendarsListPage() {
 
   const handleDelete = (calendar: CalendarDto) => {
     const name = getCalendarName(calendar);
+    const isOwner = calendar.IsOwner ?? true;
+
+    if (!isOwner) {
+      if (typeof window !== "undefined" && !window.confirm(`Leave "${name}"? You can request access again later.`)) {
+        return;
+      }
+      setFeedback(null);
+      setFeedbackVisible(false);
+      leaveCalendarSession(calendar.Id)
+        .then(() => {
+          setFeedback({ kind: "success", message: `You no longer have access to "${name}".` });
+          refresh();
+        })
+        .catch((err: unknown) => {
+          setFeedback({
+            kind: "error",
+            message: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return;
+    }
+
     if (typeof window !== "undefined" && !window.confirm(`Delete "${name}"? This cannot be undone yet.`)) {
       return;
     }
-    setFeedback({
-      kind: "error",
-      message: `Delete calendar is not wired up yet for "${name}".`,
-    });
+    setFeedback(null);
+    setFeedbackVisible(false);
+    deleteCalendar(calendar.Id)
+      .then(() => {
+        setFeedback({ kind: "success", message: `"${name}" was deleted.` });
+        refresh();
+      })
+      .catch((err: unknown) => {
+        setFeedback({
+          kind: "error",
+          message: err instanceof Error ? err.message : String(err),
+        });
+      });
   };
 
   const dismissFeedback = () => {
@@ -184,6 +230,7 @@ export default function CalendarsListPage() {
         onTogglePriority={handleTogglePriority}
         onDelete={handleDelete}
         currentUserId={currentUserId}
+        onShare={(cal) => setShareTarget(cal)}
         ref={(node) => {
           cardRefs.current[calendar.Id] = node;
           if (!node) {
@@ -371,6 +418,19 @@ export default function CalendarsListPage() {
           </div>
         </div>
       </section>
+      {shareOpen && shareTarget && shareCalendarId && (
+        <ShareCalendarModal
+          open={shareOpen}
+          calendarName={shareCalendarName}
+          shares={shares}
+          isLoading={sharesLoading}
+          errorMessage={sharesError}
+          onInvite={inviteShare}
+          onChangePermission={updateSharePermission}
+          onRevoke={revokeShare}
+          onClose={() => setShareTarget(null)}
+        />
+      )}
     </main>
   );
 }

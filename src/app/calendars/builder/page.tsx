@@ -12,11 +12,13 @@ import { useCalendar } from "@/lib/hooks/useCalendar";
 import { useColors } from "@/lib/hooks/useColors";
 import { useLabels } from "@/lib/hooks/useLabels";
 import { saveCalendar } from "@/lib/api/calendars";
-import { CalendarTask, taskDtoToCalendarTask } from "@/lib/types/calendar";
+import { CalendarTask, taskDtoToCalendarTask, CALENDAR_PERMISSION } from "@/lib/types/calendar";
 import type { Label } from "@/lib/types/labels";
 import SideRail from "@/app/components/SideRail";
 import { buildTonePalette } from "@/lib/utils/colorPalette";
 import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
+import ShareCalendarModal from "@/app/components/ShareCalendarModal";
+import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
 
 type PresenceParticipant = {
   id: string;
@@ -187,6 +189,7 @@ function CalendarBuilderPageInner() {
   const [isSaving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string>();
   const [saveError, setSaveError] = useState<string>();
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(true);
   const [chatDraft, setChatDraft] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessageDto[]>([]);
@@ -214,6 +217,18 @@ function CalendarBuilderPageInner() {
     enabled: Boolean(calendarId),
     calendarId,
   });
+  const calendarIsOwner = calendarId ? Boolean(loadedCalendar?.IsOwner) : true;
+  const canShare = Boolean(calendarId) && calendarIsOwner;
+  const {
+    shares,
+    isLoading: sharesLoading,
+    error: sharesError,
+    invite: inviteShare,
+    changePermission: updateSharePermission,
+    revoke: revokeShare,
+  } = useCalendarShares(canShare ? calendarId : undefined, { enabled: shareModalOpen && canShare });
+  const accessLevel = loadedCalendar?.AccessLevel ?? (calendarIsOwner ? CALENDAR_PERMISSION.Editor : CALENDAR_PERMISSION.Viewer);
+  const canEdit = !calendarId || calendarIsOwner || accessLevel === CALENDAR_PERMISSION.Editor;
   const activeTimeZone = useMemo(() => {
     if (loadedCalendar?.ResolvedTimeZone && loadedCalendar.ResolvedTimeZone.length > 0) {
       return loadedCalendar.ResolvedTimeZone;
@@ -269,14 +284,17 @@ function CalendarBuilderPageInner() {
   };
 
   const handleAddTask = (date: Date) => {
+    if (!canEdit) return;
     setModalState({ mode: "create", date });
   };
 
   const handleEditTask = (task: CalendarTask) => {
+    if (!canEdit) return;
     setModalState({ mode: "edit", date: task.start, task });
   };
 
   const handleSubmitTask = (values: CalendarTaskFormValues) => {
+    if (!canEdit) return;
     if (!modalState) return;
     const existing = modalState.mode === "edit" ? modalState.task : undefined;
     const newTask = buildTaskFromForm(values, labels, existing, calendarId, activeTimeZone);
@@ -293,6 +311,7 @@ function CalendarBuilderPageInner() {
   const modalInitialTask = modalState && modalState.mode === "edit" ? toFormValues(modalState.task) : undefined;
 
   const handleDeleteTask = () => {
+    if (!canEdit) return;
     if (!modalState || modalState.mode !== "edit") return;
     const targetId = modalState.task.id;
     setTasks((prev) => prev.filter((task) => task.id !== targetId));
@@ -301,6 +320,7 @@ function CalendarBuilderPageInner() {
   };
 
   const handleSave = async () => {
+    if (!canEdit) return;
     setSaving(true);
     setSaveMessage(undefined);
     setSaveError(undefined);
@@ -400,14 +420,20 @@ function CalendarBuilderPageInner() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   {!editingTitle ? (
-                    <button
-                      className="inline-flex items-center gap-2 text-xl font-semibold text-subheader hover:opacity-90"
-                      onClick={() => setEditingTitle(true)}
-                      aria-label="Edit title"
-                    >
-                      <Pencil className="h-4 w-4 opacity-70" />
-                      {title}
-                    </button>
+                    canEdit ? (
+                      <button
+                        className="inline-flex items-center gap-2 text-xl font-semibold text-subheader hover:opacity-90"
+                        onClick={() => canEdit && setEditingTitle(true)}
+                        aria-label="Edit title"
+                      >
+                        <Pencil className="h-4 w-4 opacity-70" />
+                        {title}
+                      </button>
+                    ) : (
+                      <span className="text-xl font-semibold text-subheader" title="Read-only">
+                        {title}
+                      </span>
+                    )
                   ) : (
                     <input
                       autoFocus
@@ -447,6 +473,17 @@ function CalendarBuilderPageInner() {
                     })}
                   </div>
 
+                  {canShare && (
+                    <button
+                      type="button"
+                      onClick={() => setShareModalOpen(true)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80 ring-1 ring-white/15 hover:text-white"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      Share
+                    </button>
+                  )}
+
                   {!chatOpen && (
                     <button
                       type="button"
@@ -464,12 +501,17 @@ function CalendarBuilderPageInner() {
                 <button className="text-white/90 hover:text-white">File</button>
                 <button className="text-white/90 hover:text-white">Edit</button>
                 <div className="ml-auto flex items-center gap-2">
-                  {saveMessage && <span className="text-xs text-emerald-300/80">{saveMessage}</span>}
+                  {!canEdit && (
+                    <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/60">
+                      Read-only access
+                    </span>
+                  )}
+                  {saveMessage && canEdit && <span className="text-xs text-emerald-300/80">{saveMessage}</span>}
                   {saveError && <span className="text-xs text-rose-300/80">{saveError}</span>}
                   <button
                     type="button"
                     onClick={handleSave}
-                    disabled={isSaving}
+                    disabled={isSaving || !canEdit}
                     className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-accent/90 disabled:opacity-70"
                   >
                     <Save className="h-3.5 w-3.5" />
@@ -498,7 +540,7 @@ function CalendarBuilderPageInner() {
                   tasks={visibleTasks}
                   tonePalette={tonePalette}
                   isLoading={isFetchingCalendar}
-                  allowTaskActions
+                  allowTaskActions={canEdit}
                   onAddTask={handleAddTask}
                   onEditTask={handleEditTask}
                 />
@@ -628,6 +670,20 @@ function CalendarBuilderPageInner() {
           )}
         </div>
       </section>
+
+      {shareModalOpen && canShare && calendarId && (
+        <ShareCalendarModal
+          open={shareModalOpen}
+          calendarName={title}
+          shares={shares}
+          isLoading={sharesLoading}
+          errorMessage={sharesError}
+          onInvite={inviteShare}
+          onChangePermission={updateSharePermission}
+          onRevoke={revokeShare}
+          onClose={() => setShareModalOpen(false)}
+        />
+      )}
 
       <CalendarTaskModal
         open={modalOpen}
