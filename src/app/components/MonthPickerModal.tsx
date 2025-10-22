@@ -26,7 +26,7 @@ export default function MonthPickerModal({
     );
 
     return (
-        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/80 backdrop-blur-sm p-4">
             <div className="w-full max-w-md rounded-2xl glass glass-border p-4">
                 <div className="mb-3 flex items-center justify-between">
                     <button
