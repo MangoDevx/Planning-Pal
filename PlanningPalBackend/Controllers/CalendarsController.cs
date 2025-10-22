@@ -460,6 +460,9 @@ public sealed class CalendarsController(
                     CalendarId = calendar.Id,
                 };
                 db.CalendarTasks.Add(task);
+                task.LastUpdatedBy = user.Id;
+                task.LastUpdatedAt = now;
+                task.LastUpdatedByTimeZone = uploaderZone.Id;
             }
             else
             {
@@ -490,22 +493,82 @@ public sealed class CalendarsController(
                 colorSlug = defaultColorSlug;
             }
 
-            task.Name = name;
             var normalizedTime = reqTask.Time.ToUniversalTime();
-            task.Time = normalizedTime;
-            task.Offset = NormalizeOffset(reqTask.Offset, normalizedTime, taskZone);
-            task.SourceTimeZone = taskZone.Id;
-            task.LabelId = label?.Id;
-            task.LabelName = label?.Name;
-            task.Color = colorSlug;
-            task.Optional = reqTask.Optional;
-            task.Weight = reqTask.Weight;
-            task.LastUpdatedBy = user.Id;
-            task.LastUpdatedAt = now;
-            task.LastUpdatedByTimeZone = uploaderZone.Id;
-            if (string.IsNullOrWhiteSpace(task.SourceTimeZone))
+            var normalizedOffset = NormalizeOffset(reqTask.Offset, normalizedTime, taskZone);
+
+            var previousName = task.Name;
+            var previousTime = task.Time;
+            var previousOffset = task.Offset;
+            var previousSourceTimeZone = task.SourceTimeZone;
+            var previousLabelId = task.LabelId;
+            var previousLabelName = task.LabelName;
+            var previousColor = task.Color;
+            var previousOptional = task.Optional;
+            var previousWeight = task.Weight;
+
+            bool changed = false;
+
+            if (!string.Equals(previousName, name, StringComparison.Ordinal))
+            {
+                task.Name = name;
+                changed = true;
+            }
+
+            if (task.Time != normalizedTime)
+            {
+                task.Time = normalizedTime;
+                changed = true;
+            }
+
+            if (!string.Equals(previousOffset, normalizedOffset, StringComparison.Ordinal))
+            {
+                task.Offset = normalizedOffset;
+                changed = true;
+            }
+
+            if (!string.Equals(previousSourceTimeZone, taskZone.Id, StringComparison.Ordinal))
             {
                 task.SourceTimeZone = taskZone.Id;
+                changed = true;
+            }
+
+            var newLabelId = label?.Id;
+            if (previousLabelId != newLabelId)
+            {
+                task.LabelId = newLabelId;
+                changed = true;
+            }
+
+            var newLabelName = label?.Name ?? (reqTask.LabelId.HasValue ? previousLabelName : null);
+            if (!string.Equals(previousLabelName, newLabelName, StringComparison.Ordinal))
+            {
+                task.LabelName = newLabelName;
+                changed = true;
+            }
+
+            if (!string.Equals(previousColor, colorSlug, StringComparison.Ordinal))
+            {
+                task.Color = colorSlug;
+                changed = true;
+            }
+
+            if (previousOptional != reqTask.Optional)
+            {
+                task.Optional = reqTask.Optional;
+                changed = true;
+            }
+
+            if (previousWeight != reqTask.Weight)
+            {
+                task.Weight = reqTask.Weight;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                task.LastUpdatedBy = user.Id;
+                task.LastUpdatedAt = now;
+                task.LastUpdatedByTimeZone = uploaderZone.Id;
             }
         }
 
