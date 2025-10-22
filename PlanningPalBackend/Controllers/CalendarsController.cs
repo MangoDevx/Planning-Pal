@@ -5,8 +5,11 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NodaTime;
+using PlanningPalBackend.Hubs;
 using PlanningPalBackend.Models;
 
 namespace PlanningPalBackend.Controllers;
@@ -18,11 +21,15 @@ namespace PlanningPalBackend.Controllers;
 public sealed class CalendarsController(
     IDbContextFactory<AppDb> dbFactory,
     IClock clock,
-    IDateTimeZoneProvider timeZoneProvider) : ControllerBase
+    IDateTimeZoneProvider timeZoneProvider,
+    IHubContext<CalendarHub, ICalendarClient> calendarHub,
+    ILogger<CalendarsController> logger) : ControllerBase
 {
     private readonly IDbContextFactory<AppDb> _dbFactory = dbFactory;
     private readonly IClock _clock = clock;
     private readonly IDateTimeZoneProvider _timeZoneProvider = timeZoneProvider;
+    private readonly IHubContext<CalendarHub, ICalendarClient> _calendarHub = calendarHub;
+    private readonly ILogger<CalendarsController> _logger = logger;
     private static readonly TimeSpan ShareTokenLifetime = TimeSpan.FromDays(7);
 
     [HttpGet("list")]
@@ -651,6 +658,30 @@ public sealed class CalendarsController(
             viewerUserId: user.Id,
             activeSession: isOwner ? null : activeSession,
             userLookup: userLookup);
+
+        var broadcastName = !string.IsNullOrWhiteSpace(user.Name)
+            ? user.Name
+            : (!string.IsNullOrWhiteSpace(user.Email) ? user.Email : "Planner");
+
+        try
+        {
+            var notification = new CalendarUpdateNotification(
+                dto.Id,
+                user.Id,
+                broadcastName,
+                now,
+                dto);
+
+            await _calendarHub
+                .Clients
+                .Group(CalendarHub.GetGroupName(dto.Id))
+                .CalendarUpdated(notification);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to broadcast update for calendar {CalendarId}", dto.Id);
+        }
+
         if (isNew)
         {
             return Created($"/api/calendars/{dto.Id}", dto);

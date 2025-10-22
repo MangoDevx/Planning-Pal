@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using PlanningPalBackend;
+using PlanningPalBackend.Hubs;
 using PlanningPalBackend.Models;
 using PlanningPalBackend.Services;
 
@@ -30,6 +31,14 @@ builder.Services.AddHostedService<BackgroundTaskQueueService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddSingleton<IClock>(_ => NodaTime.SystemClock.Instance);
 builder.Services.AddSingleton<IDateTimeZoneProvider>(_ => DateTimeZoneProviders.Tzdb);
+builder.Services.AddSingleton<ICalendarPresenceTracker, CalendarPresenceTracker>();
+
+builder.Services
+    .AddSignalR()
+    .AddJsonProtocol(o =>
+    {
+        o.PayloadSerializerOptions.PropertyNamingPolicy = null;
+    });
 
 
 var frontendOrigins = new string[] { "https://planning.keithrm.com", "https://localhost:3000" };
@@ -106,6 +115,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<CalendarHub>("/hubs/calendar");
 
 await MigrateDb();
 app.Run();
