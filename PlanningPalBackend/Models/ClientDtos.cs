@@ -34,7 +34,10 @@ public static class ClientDtos
         Guid? LastUpdatedBy,
         string ResolvedTimeZone,
         int TaskCount,
-        IReadOnlyCollection<CalendarTaskDto> Tasks);
+        IReadOnlyCollection<CalendarTaskDto> Tasks,
+        bool IsOwner,
+        Guid? SessionId,
+        DbCalendarModels.CalendarPermissionLevel AccessLevel);
 
     public sealed record CreateCalendarRequest(
         Guid Id,
@@ -94,12 +97,36 @@ public static class ClientDtos
 
     public sealed record UpdateLabelRequest(string? Name, Guid? ColorId, bool RemoveColor = false);
 
+    public sealed record CalendarShareDto(
+        Guid Id,
+        Guid CalendarId,
+        Guid UserId,
+        bool IsOwner,
+        string? Email,
+        string Name,
+        string? AvatarUrl,
+        DbCalendarModels.CalendarPermissionLevel Permission,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? LastSeenAt,
+        string? ShareToken,
+        DateTimeOffset? ShareTokenExpiresAt,
+        DateTimeOffset? RevokedAt,
+        Guid? RevokedByUserId);
+
+    public sealed record CreateCalendarShareRequest(string Email, DbCalendarModels.CalendarPermissionLevel Permission);
+
+    public sealed record UpdateCalendarSharePermissionRequest(DbCalendarModels.CalendarPermissionLevel Permission);
+
+    public sealed record AcceptCalendarShareRequest(string Token);
+
     public static CalendarDto ToCalendarDto(
         DbCalendarModels.Calendar calendar,
         int taskCount,
         bool includeTasks,
         IEnumerable<DbCalendarModels.CalendarTask>? tasksOverride = null,
-        DateTimeZone? viewerZone = null)
+        DateTimeZone? viewerZone = null,
+        Guid? viewerUserId = null,
+        DbCalendarModels.CalendarSession? activeSession = null)
     {
         var tasksSource = includeTasks ? (tasksOverride ?? calendar.Tasks) : Array.Empty<DbCalendarModels.CalendarTask>();
         var zone = viewerZone ?? DateTimeZone.Utc;
@@ -131,6 +158,11 @@ public static class ClientDtos
             })
             .ToArray();
 
+        var isOwner = viewerUserId.HasValue && calendar.UserId == viewerUserId.Value;
+        var accessLevel = isOwner
+            ? DbCalendarModels.CalendarPermissionLevel.Editor
+            : activeSession?.Permission ?? DbCalendarModels.CalendarPermissionLevel.Viewer;
+
         return new CalendarDto(
             calendar.Id,
             calendar.UserId,
@@ -140,7 +172,10 @@ public static class ClientDtos
             calendar.LastUpdatedBy,
             zone.Id,
             taskCount,
-            tasks);
+            tasks,
+            isOwner,
+            activeSession?.Id,
+            accessLevel);
     }
 
     public static NoteDto ToNoteDto(DbNoteModels.Note note)
@@ -186,5 +221,47 @@ public static class ClientDtos
         }
 
         return offset.ToString("+HH:mm", null);
+    }
+
+    public static CalendarShareDto ToCalendarShareDto(
+        DbCalendarModels.CalendarSession session,
+        DbAuthModels.User user)
+    {
+        return new CalendarShareDto(
+            session.Id,
+            session.CalendarId,
+            session.UserId,
+            false,
+            user.Email,
+            user.Name,
+            user.AvatarUrl,
+            session.Permission,
+            session.CreatedAt,
+            session.LastSeenAt,
+            session.ShareToken,
+            session.ShareTokenExpiresAt,
+            session.RevokedAt,
+            session.RevokedByUserId);
+    }
+
+    public static CalendarShareDto ToOwnerShareDto(
+        DbCalendarModels.Calendar calendar,
+        DbAuthModels.User owner)
+    {
+        return new CalendarShareDto(
+            Guid.Empty,
+            calendar.Id,
+            owner.Id,
+            true,
+            owner.Email,
+            owner.Name,
+            owner.AvatarUrl,
+            DbCalendarModels.CalendarPermissionLevel.Editor,
+            calendar.CreatedAt,
+            null,
+            null,
+            null,
+            null,
+            null);
     }
 }

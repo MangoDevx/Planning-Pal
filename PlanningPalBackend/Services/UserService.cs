@@ -16,6 +16,7 @@ public sealed class UserService(IDbContextFactory<AppDb> dbFactory) : IUserServi
         var photo = p.Claims.FirstOrDefault(c => c.Type is "urn:google:picture")?.Value ?? null;
         var name = p.FindFirstValue(ClaimTypes.Name);
         ArgumentNullException.ThrowIfNull(name);
+        var email = p.FindFirstValue(ClaimTypes.Email);
 
         var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject.Equals(googleId));
 
@@ -25,6 +26,7 @@ public sealed class UserService(IDbContextFactory<AppDb> dbFactory) : IUserServi
             {
                 GoogleSubject = googleId,
                 Name = name,
+                Email = email,
                 CreatedAt = DateTimeOffset.UtcNow,
                 LastLoginAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow,
@@ -37,6 +39,7 @@ public sealed class UserService(IDbContextFactory<AppDb> dbFactory) : IUserServi
         {
             user.LastLoginAt = DateTimeOffset.UtcNow;
             user.AvatarUrl = photo;
+            user.Email = email ?? user.Email;
         }
 
         await db.SaveChangesAsync();

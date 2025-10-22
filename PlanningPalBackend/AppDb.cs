@@ -8,6 +8,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<DbAuthModels.User> Users => Set<DbAuthModels.User>();
     public DbSet<DbCalendarModels.Calendar> Calendars => Set<DbCalendarModels.Calendar>();
     public DbSet<DbCalendarModels.CalendarTask> CalendarTasks => Set<DbCalendarModels.CalendarTask>();
+    public DbSet<DbCalendarModels.CalendarSession> CalendarSessions => Set<DbCalendarModels.CalendarSession>();
     public DbSet<DbNoteModels.Note> Notes => Set<DbNoteModels.Note>();
     public DbSet<DbColorModels.Color> Colors => Set<DbColorModels.Color>();
     public DbSet<DbLabelModels.Label> Labels => Set<DbLabelModels.Label>();
@@ -17,6 +18,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<DbAuthModels.User>(e =>
         {
             e.HasIndex(x => x.GoogleSubject).IsUnique();
+            e.HasIndex(x => x.Email).IsUnique().HasFilter($"{nameof(DbAuthModels.User.Email)} IS NOT NULL");
         });
 
         b.Entity<DbCalendarModels.Calendar>(e =>
@@ -26,6 +28,10 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasMany(c => c.Tasks)
                 .WithOne(t => t.Calendar!)
                 .HasForeignKey(t => t.CalendarId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(c => c.Sessions)
+                .WithOne(s => s.Calendar!)
+                .HasForeignKey(s => s.CalendarId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -39,6 +45,32 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
                 .WithMany()
                 .HasForeignKey(t => t.LabelId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<DbCalendarModels.CalendarSession>(e =>
+        {
+            e.HasKey(s => s.Id);
+            e.HasIndex(s => new { s.CalendarId, s.UserId })
+                .IsUnique()
+                .HasFilter($"{nameof(DbCalendarModels.CalendarSession.RevokedAt)} IS NULL");
+            e.HasIndex(s => s.ShareToken)
+                .IsUnique()
+                .HasFilter($"{nameof(DbCalendarModels.CalendarSession.ShareToken)} IS NOT NULL");
+            e.Property(s => s.ShareToken).HasMaxLength(200);
+            e.Property(s => s.Permission)
+                .HasConversion<int>();
+            e.HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(s => s.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(s => s.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(s => s.RevokedByUser)
+                .WithMany()
+                .HasForeignKey(s => s.RevokedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<DbNoteModels.Note>(e =>

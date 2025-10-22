@@ -5,6 +5,12 @@ namespace PlanningPalBackend.Models;
 
 public static class DbCalendarModels
 {
+    public enum CalendarPermissionLevel
+    {
+        Viewer = 0,
+        Editor = 1,
+    }
+
     public sealed record Calendar
     {
         public Guid Id { get; set; }
@@ -30,6 +36,7 @@ public static class DbCalendarModels
         public string? LastUpdatedByTimeZone { get; set; }
 
         public ICollection<CalendarTask> Tasks { get; set; } = new List<CalendarTask>();
+        public ICollection<CalendarSession> Sessions { get; set; } = new List<CalendarSession>();
 
         [ForeignKey(nameof(UserId))]
         public DbAuthModels.User? User { get; set; }
@@ -76,5 +83,45 @@ public static class DbCalendarModels
 
         [ForeignKey(nameof(LabelId))]
         public DbLabelModels.Label? Label { get; set; }
+    }
+
+    public sealed record CalendarSession
+    {
+        public Guid Id { get; set; }
+
+        [Required]
+        public Guid CalendarId { get; set; }
+
+        [Required]
+        public Guid UserId { get; set; }
+
+        [Required]
+        public Guid CreatedByUserId { get; set; }
+
+        public CalendarPermissionLevel Permission { get; set; } = CalendarPermissionLevel.Viewer;
+
+        public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+        public DateTimeOffset? LastSeenAt { get; set; }
+
+        public DateTimeOffset? RevokedAt { get; set; }
+
+        public Guid? RevokedByUserId { get; set; }
+
+        [MaxLength(200)]
+        public string? ShareToken { get; set; }
+
+        public DateTimeOffset? ShareTokenExpiresAt { get; set; }
+
+        public Calendar? Calendar { get; set; }
+
+        [ForeignKey(nameof(UserId))]
+        public DbAuthModels.User? User { get; set; }
+
+        [ForeignKey(nameof(CreatedByUserId))]
+        public DbAuthModels.User? CreatedByUser { get; set; }
+
+        [ForeignKey(nameof(RevokedByUserId))]
+        public DbAuthModels.User? RevokedByUser { get; set; }
     }
 }
