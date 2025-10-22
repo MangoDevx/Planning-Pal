@@ -81,6 +81,11 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(m => m.UserName).HasMaxLength(200);
             e.Property(m => m.AvatarUrl).HasMaxLength(500);
             e.Property(m => m.Content).HasMaxLength(1000);
+            e.Property(m => m.SentAt)
+                .HasConversion(
+                    v => v.ToUnixTimeMilliseconds(),
+                    v => DateTimeOffset.FromUnixTimeMilliseconds(v))
+                .HasColumnType("INTEGER");
             e.HasOne(m => m.Calendar)
                 .WithMany()
                 .HasForeignKey(m => m.CalendarId)

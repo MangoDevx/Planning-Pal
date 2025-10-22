@@ -99,6 +99,44 @@ namespace PlanningPalBackend.Migrations
                     b.ToTable("Calendars");
                 });
 
+            modelBuilder.Entity("PlanningPalBackend.Models.DbCalendarModels+CalendarChatMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AvatarUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CalendarId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SentAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CalendarId", "SentAt");
+
+                    b.ToTable("CalendarChatMessages");
+                });
+
             modelBuilder.Entity("PlanningPalBackend.Models.DbCalendarModels+CalendarSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -394,6 +432,25 @@ namespace PlanningPalBackend.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PlanningPalBackend.Models.DbCalendarModels+CalendarChatMessage", b =>
+                {
+                    b.HasOne("PlanningPalBackend.Models.DbCalendarModels+Calendar", "Calendar")
+                        .WithMany()
+                        .HasForeignKey("CalendarId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PlanningPalBackend.Models.DbAuthModels+User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Calendar");
 
                     b.Navigation("User");
                 });
