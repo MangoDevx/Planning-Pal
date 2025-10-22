@@ -124,4 +124,33 @@ public static class DbCalendarModels
         [ForeignKey(nameof(RevokedByUserId))]
         public DbAuthModels.User? RevokedByUser { get; set; }
     }
+
+    public sealed record CalendarChatMessage
+    {
+        public Guid Id { get; set; }
+
+        [Required]
+        public Guid CalendarId { get; set; }
+
+        [Required]
+        public Guid UserId { get; set; }
+
+        [Required]
+        [MaxLength(200)]
+        public string UserName { get; set; } = string.Empty;
+
+        [MaxLength(500)]
+        public string? AvatarUrl { get; set; }
+
+        [Required]
+        [MaxLength(1000)]
+        public string Content { get; set; } = string.Empty;
+
+        public DateTimeOffset SentAt { get; set; } = DateTimeOffset.UtcNow;
+
+        public Calendar? Calendar { get; set; }
+
+        [ForeignKey(nameof(UserId))]
+        public DbAuthModels.User? User { get; set; }
+    }
 }

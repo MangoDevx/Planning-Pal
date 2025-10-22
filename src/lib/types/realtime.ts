@@ -20,6 +20,8 @@ export type CalendarChatMessageDto = {
   Content: string;
 };
 
+export type CalendarChatHistoryDto = CalendarChatMessageDto[];
+
 export type CalendarUpdateNotificationDto = {
   CalendarId: string;
   UpdatedBy: string;

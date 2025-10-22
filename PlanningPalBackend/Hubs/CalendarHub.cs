@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +24,10 @@ public sealed class CalendarHub(
     private readonly ICalendarPresenceTracker _presenceTracker = presenceTracker;
     private readonly IClock _clock = clock;
     private readonly ILogger<CalendarHub> _logger = logger;
+
+    private const int MaxChatHistory = 200;
+    private const int MaxChatContentLength = 1000;
+    private const int MaxAvatarLength = 500;
 
     private const string UserCacheKey = "__calendar_user";
 
@@ -57,6 +63,12 @@ public sealed class CalendarHub(
         var snapshot = await _presenceTracker.AddParticipantAsync(calendarId, participant, Context.ConnectionId);
         _logger.LogInformation("User {UserId} joined calendar {CalendarId}", user.Id, calendarId);
         await Clients.Group(GetGroupName(calendarId)).PresenceSnapshot(snapshot);
+
+        var history = await LoadChatHistoryAsync(calendarId);
+        if (history.Count > 0)
+        {
+            await Clients.Caller.ChatHistoryLoaded(history);
+        }
     }
 
     public async Task LeaveCalendar(Guid calendarId)
@@ -91,14 +103,39 @@ public sealed class CalendarHub(
         }
 
         var sentAt = _clock.GetCurrentInstant().ToDateTimeOffset();
+        var displayName = ResolveDisplayName(user);
+        var normalizedContent = trimmed.Length > MaxChatContentLength ? trimmed[..MaxChatContentLength] : trimmed;
+        var avatarUrl = user.AvatarUrl;
+        if (!string.IsNullOrEmpty(avatarUrl) && avatarUrl.Length > MaxAvatarLength)
+        {
+            avatarUrl = avatarUrl[..MaxAvatarLength];
+        }
 
-        var payload = new CalendarChatMessage(
-            calendarId,
-            user.Id,
-            ResolveDisplayName(user),
-            user.AvatarUrl,
-            sentAt,
-            trimmed);
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var entity = new DbCalendarModels.CalendarChatMessage
+        {
+            Id = Guid.NewGuid(),
+            CalendarId = calendarId,
+            UserId = user.Id,
+            UserName = displayName,
+            AvatarUrl = avatarUrl,
+            Content = normalizedContent,
+            SentAt = sentAt,
+        };
+
+        db.CalendarChatMessages.Add(entity);
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to persist chat message for calendar {CalendarId}", calendarId);
+            throw new HubException("Unable to save chat message.");
+        }
+
+        var payload = ToChatMessage(entity);
 
         _logger.LogInformation("User {UserId} sent chat message to calendar {CalendarId}", user.Id, calendarId);
         await Clients.Group(GetGroupName(calendarId)).ChatMessageReceived(payload);
@@ -151,6 +188,42 @@ public sealed class CalendarHub(
             .AnyAsync(s => s.CalendarId == calendarId && s.UserId == userId && s.RevokedAt == null);
 
         return sessionExists;
+    }
+
+    private async Task<IReadOnlyList<CalendarChatMessage>> LoadChatHistoryAsync(Guid calendarId)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+
+        var history = await db.CalendarChatMessages
+            .AsNoTracking()
+            .Where(m => m.CalendarId == calendarId)
+            .OrderBy(m => m.SentAt)
+            .Take(MaxChatHistory)
+            .ToListAsync();
+
+        if (history.Count == 0)
+        {
+            return Array.Empty<CalendarChatMessage>();
+        }
+
+        var payload = new CalendarChatMessage[history.Count];
+        for (var i = 0; i < history.Count; i++)
+        {
+            payload[i] = ToChatMessage(history[i]);
+        }
+
+        return payload;
+    }
+
+    private static CalendarChatMessage ToChatMessage(DbCalendarModels.CalendarChatMessage entity)
+    {
+        return new CalendarChatMessage(
+            entity.CalendarId,
+            entity.UserId,
+            entity.UserName,
+            entity.AvatarUrl,
+            entity.SentAt,
+            entity.Content);
     }
 
     private static string ResolveDisplayName(DbAuthModels.User user)

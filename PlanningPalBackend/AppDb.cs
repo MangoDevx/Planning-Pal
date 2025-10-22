@@ -9,6 +9,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<DbCalendarModels.Calendar> Calendars { get; set; } = null!;
     public DbSet<DbCalendarModels.CalendarTask> CalendarTasks { get; set; } = null!;
     public DbSet<DbCalendarModels.CalendarSession> CalendarSessions { get; set; } = null!;
+    public DbSet<DbCalendarModels.CalendarChatMessage> CalendarChatMessages { get; set; } = null!;
     public DbSet<DbNoteModels.Note> Notes { get; set; } = null!;
     public DbSet<DbColorModels.Color> Colors { get; set; } = null!;
     public DbSet<DbLabelModels.Label> Labels { get; set; } = null!;
@@ -71,6 +72,23 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
                 .WithMany()
                 .HasForeignKey(s => s.RevokedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<DbCalendarModels.CalendarChatMessage>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.HasIndex(m => new { m.CalendarId, m.SentAt });
+            e.Property(m => m.UserName).HasMaxLength(200);
+            e.Property(m => m.AvatarUrl).HasMaxLength(500);
+            e.Property(m => m.Content).HasMaxLength(1000);
+            e.HasOne(m => m.Calendar)
+                .WithMany()
+                .HasForeignKey(m => m.CalendarId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(m => m.User)
+                .WithMany()
+                .HasForeignKey(m => m.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<DbNoteModels.Note>(e =>

@@ -23,7 +23,13 @@ import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
 import ShareCalendarModal from "@/app/components/ShareCalendarModal";
 import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
 import { getApiBaseUrl } from "@/lib/utils/apiBase";
-import type { CalendarPresenceSnapshotDto, CalendarPresenceParticipantDto, CalendarChatMessageDto, CalendarUpdateNotificationDto } from "@/lib/types/realtime";
+import type {
+  CalendarPresenceSnapshotDto,
+  CalendarPresenceParticipantDto,
+  CalendarChatMessageDto,
+  CalendarChatHistoryDto,
+  CalendarUpdateNotificationDto,
+} from "@/lib/types/realtime";
 
 type PresenceParticipant = {
   id: string;
@@ -102,6 +108,10 @@ function mergePresenceSnapshot(snapshot: CalendarPresenceSnapshotDto, selfPartic
     return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   });
   return participants;
+}
+
+function chatMessageKey(userId: string, sentAt: string, content: string) {
+  return `${userId}-${sentAt}-${content}`;
 }
 
 function mapChatMessage(message: CalendarChatMessageDto): ChatMessageDto {
@@ -407,13 +417,30 @@ function CalendarBuilderPageInner() {
 
     const handleChatMessage = (message: CalendarChatMessageDto) => {
       if (!active || message.CalendarId !== calendarId) return;
-      const messageKey = `${message.UserId}-${message.SentAt}-${message.Content}`;
+      const messageKey = chatMessageKey(message.UserId, message.SentAt, message.Content);
       if (seenChatMessageKeys.current.has(messageKey)) return;
       seenChatMessageKeys.current.add(messageKey);
       setChatMessages((prev) => {
         const next = [...prev, mapChatMessage(message)];
         next.sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime());
         return next;
+      });
+    };
+
+    const handleChatHistory = (history: CalendarChatHistoryDto) => {
+      if (!active || !Array.isArray(history)) return;
+      setChatMessages((prev) => {
+        const combined = [...prev, ...history.map(mapChatMessage)];
+        const dedup = new Map<string, ChatMessageDto>();
+        combined.forEach((entry) => {
+          const key = chatMessageKey(entry.userId, entry.sentAt, entry.content);
+          dedup.set(key, entry);
+        });
+        const sorted = Array.from(dedup.values()).sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime());
+        const keyStore = seenChatMessageKeys.current;
+        keyStore.clear();
+        sorted.forEach((entry) => keyStore.add(chatMessageKey(entry.userId, entry.sentAt, entry.content)));
+        return sorted;
       });
     };
 
@@ -447,6 +474,7 @@ function CalendarBuilderPageInner() {
 
     connection.on("PresenceSnapshot", handleSnapshot);
     connection.on("ChatMessageReceived", handleChatMessage);
+    connection.on("ChatHistoryLoaded", handleChatHistory);
     connection.on("CalendarUpdated", handleCalendarUpdated);
     connection.onreconnecting(() => {
       if (!active) return;
@@ -492,6 +520,7 @@ function CalendarBuilderPageInner() {
       active = false;
       connection.off("PresenceSnapshot", handleSnapshot);
       connection.off("ChatMessageReceived", handleChatMessage);
+      connection.off("ChatHistoryLoaded", handleChatHistory);
       connection.off("CalendarUpdated", handleCalendarUpdated);
       const joinedId = joinedCalendarIdRef.current;
       if (joinedId) {
