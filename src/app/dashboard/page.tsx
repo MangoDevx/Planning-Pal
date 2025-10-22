@@ -148,20 +148,46 @@ export default function Dashboard() {
           <SideRail />
 
           <div className="grid h-full min-h-0 gap-4 grid-cols-1 md:grid-cols-3 md:[grid-template-rows:minmax(0,1fr)_auto]">
-            <DashboardCard title="Today" className="md:col-span-1 md:row-span-1 card-float" cardClass="glass glass-border text-white/90">
-              <ul className="grid gap-2">
-                {todaysEvents.length === 0 && <li className="text-white/60 text-sm">No events today</li>}
-                {todaysEvents.map((task) => (
-                  <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
-                    <span>{task.title}</span>
-                    <span className="pill-time">
-                      <Clock className="inline h-3 w-3 mr-1" />
-                      {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </DashboardCard>
+            <div className="contents md:col-span-1 md:row-span-2 md:flex md:flex-col md:gap-4 md:h-full md:min-h-0">
+              <DashboardCard
+                title="Today"
+                className="card-float md:flex-1"
+                cardClass="glass glass-border text-white/90 flex flex-col"
+                bodyClassName="md:flex-1 md:min-h-0 md:overflow-y-auto md:pr-1"
+              >
+                <ul className="grid gap-2">
+                  {todaysEvents.length === 0 && <li className="text-white/60 text-sm">No events today</li>}
+                  {todaysEvents.map((task) => (
+                    <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
+                      <span>{task.title}</span>
+                      <span className="pill-time">
+                        <Clock className="inline h-3 w-3 mr-1" />
+                        {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </DashboardCard>
+              <DashboardCard
+                title="Upcoming events"
+                className="card-float md:flex-1"
+                cardClass="glass glass-border text-white/90 flex flex-col"
+                bodyClassName="max-h-60 md:max-h-none md:flex-1 md:min-h-0 md:overflow-y-auto md:pr-1"
+              >
+                <ul className="grid gap-2">
+                  {upcomingEvents.length === 0 && <li className="text-white/60 text-sm">Nothing upcoming</li>}
+                  {upcomingEvents.map((task) => (
+                    <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
+                      <span>{task.title}</span>
+                      <span className="pill-time">
+                        {task.start.toLocaleDateString([], { weekday: "short" })}{" "}
+                        {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </DashboardCard>
+            </div>
 
             <DashboardCard
               title="Calendar"
@@ -205,26 +231,6 @@ export default function Dashboard() {
                   <p className="text-xs text-rose-300/80">{priorityCalendarError}</p>
                 )}
               </div>
-            </DashboardCard>
-
-            <DashboardCard
-              title="Upcoming events"
-              className="md:col-span-1 md:row-span-1 card-float"
-              cardClass="glass glass-border text-white/90"
-              bodyClassName="max-h-60 min-h-0 overflow-y-auto pr-1"
-            >
-              <ul className="grid gap-2">
-                {upcomingEvents.length === 0 && <li className="text-white/60 text-sm">Nothing upcoming</li>}
-                {upcomingEvents.map((task) => (
-                  <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
-                    <span>{task.title}</span>
-                    <span className="pill-time">
-                      {task.start.toLocaleDateString([], { weekday: "short" })}{" "}
-                      {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
             </DashboardCard>
 
             <DashboardCard
