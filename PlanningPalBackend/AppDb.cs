@@ -5,13 +5,13 @@ namespace PlanningPalBackend;
 
 public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
-    public DbSet<DbAuthModels.User> Users => Set<DbAuthModels.User>();
-    public DbSet<DbCalendarModels.Calendar> Calendars => Set<DbCalendarModels.Calendar>();
-    public DbSet<DbCalendarModels.CalendarTask> CalendarTasks => Set<DbCalendarModels.CalendarTask>();
-    public DbSet<DbCalendarModels.CalendarSession> CalendarSessions => Set<DbCalendarModels.CalendarSession>();
-    public DbSet<DbNoteModels.Note> Notes => Set<DbNoteModels.Note>();
-    public DbSet<DbColorModels.Color> Colors => Set<DbColorModels.Color>();
-    public DbSet<DbLabelModels.Label> Labels => Set<DbLabelModels.Label>();
+    public DbSet<DbAuthModels.User> Users { get; set; } = null!;
+    public DbSet<DbCalendarModels.Calendar> Calendars { get; set; } = null!;
+    public DbSet<DbCalendarModels.CalendarTask> CalendarTasks { get; set; } = null!;
+    public DbSet<DbCalendarModels.CalendarSession> CalendarSessions { get; set; } = null!;
+    public DbSet<DbNoteModels.Note> Notes { get; set; } = null!;
+    public DbSet<DbColorModels.Color> Colors { get; set; } = null!;
+    public DbSet<DbLabelModels.Label> Labels { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder b)
     {
