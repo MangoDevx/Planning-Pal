@@ -15,6 +15,7 @@ import { useColors } from "@/lib/hooks/useColors";
 import { useLabels } from "@/lib/hooks/useLabels";
 import { saveCalendar } from "@/lib/api/calendars";
 import { CalendarTask, taskDtoToCalendarTask, CALENDAR_PERMISSION, TaskStatus } from "@/lib/types/calendar";
+import type { CalendarDto } from "@/lib/types/calendar";
 import type { Label } from "@/lib/types/labels";
 import SideRail from "@/app/components/SideRail";
 import { buildTonePalette } from "@/lib/utils/colorPalette";
@@ -22,7 +23,7 @@ import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
 import ShareCalendarModal from "@/app/components/ShareCalendarModal";
 import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
 import { getApiBaseUrl } from "@/lib/utils/apiBase";
-import type { CalendarPresenceSnapshotDto, CalendarPresenceParticipantDto, CalendarChatMessageDto } from "@/lib/types/realtime";
+import type { CalendarPresenceSnapshotDto, CalendarPresenceParticipantDto, CalendarChatMessageDto, CalendarUpdateNotificationDto } from "@/lib/types/realtime";
 
 type PresenceParticipant = {
   id: string;
@@ -112,6 +113,54 @@ function mapChatMessage(message: CalendarChatMessageDto): ChatMessageDto {
     sentAt: message.SentAt,
     content: message.Content,
   };
+}
+
+function mergeCalendarWithUnsavedTasks(remote: CalendarDto, localTasks: CalendarTask[]): CalendarTask[] {
+  const remoteTasks = (remote.Tasks ?? []).map((dto) => taskDtoToCalendarTask(dto, remote.Id));
+  const mergedMap = new Map<string, CalendarTask>();
+
+  remoteTasks.forEach((task) => {
+    mergedMap.set(task.id, { ...task, status: "unchanged" });
+  });
+
+  const created: CalendarTask[] = [];
+  const deleted: CalendarTask[] = [];
+
+  localTasks.forEach((task) => {
+    const status = task.status ?? "unchanged";
+    if (status === "created") {
+      created.push({ ...task, calendarId: task.calendarId ?? remote.Id, status });
+      return;
+    }
+
+    if (status === "deleted") {
+      mergedMap.delete(task.id);
+      deleted.push({ ...task, calendarId: task.calendarId ?? remote.Id, status });
+      return;
+    }
+
+    if (status === "updated") {
+      const remoteTask = mergedMap.get(task.id);
+      if (remoteTask) {
+        mergedMap.set(task.id, {
+          ...remoteTask,
+          ...task,
+          calendarId: remoteTask.calendarId ?? task.calendarId ?? remote.Id,
+          status: "updated",
+          lastUpdatedBy: remoteTask.lastUpdatedBy ?? task.lastUpdatedBy,
+          lastUpdatedAt: remoteTask.lastUpdatedAt ?? task.lastUpdatedAt,
+          lastUpdatedByName: remoteTask.lastUpdatedByName ?? task.lastUpdatedByName,
+          lastUpdatedByTimeZone: remoteTask.lastUpdatedByTimeZone ?? task.lastUpdatedByTimeZone,
+        });
+      } else {
+        created.push({ ...task, calendarId: task.calendarId ?? remote.Id, status });
+      }
+    }
+  });
+
+  const merged = [...mergedMap.values(), ...created, ...deleted];
+  merged.sort(sortByStart);
+  return merged;
 }
 
 /* --- Mobile side-rail substitute (same pattern as dashboard) --- */
@@ -266,6 +315,7 @@ function CalendarBuilderPageInner() {
   const calendarId = searchParams.get("id") ?? undefined;
 
   const [title, setTitle] = useState("Untitled calendar");
+  const [syncedTitle, setSyncedTitle] = useState("Untitled calendar");
   const [editingTitle, setEditingTitle] = useState(false);
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
@@ -287,6 +337,9 @@ function CalendarBuilderPageInner() {
   const [chatMessages, setChatMessages] = useState<ChatMessageDto[]>([]);
   const [isRealtimeReady, setRealtimeReady] = useState(false);
   const seenChatMessageKeys = useRef<Set<string>>(new Set());
+  const titleRef = useRef(title);
+  const syncedTitleRef = useRef(syncedTitle);
+  const editingTitleRef = useRef(editingTitle);
 
   const [presenceParticipants, setPresenceParticipants] = useState<PresenceParticipant[]>([]);
   const hubConnectionRef = useRef<HubConnection | null>(null);
@@ -295,6 +348,18 @@ function CalendarBuilderPageInner() {
     if (!user || user === null) return null;
     return participantFromUser(user);
   }, [user]);
+
+  useEffect(() => {
+    titleRef.current = title;
+  }, [title]);
+
+  useEffect(() => {
+    syncedTitleRef.current = syncedTitle;
+  }, [syncedTitle]);
+
+  useEffect(() => {
+    editingTitleRef.current = editingTitle;
+  }, [editingTitle]);
 
 
   useEffect(() => {
@@ -352,8 +417,37 @@ function CalendarBuilderPageInner() {
       });
     };
 
+    const handleCalendarUpdated = (notification: CalendarUpdateNotificationDto) => {
+      if (!active || !calendarId) return;
+      if (!notification.CalendarId || notification.CalendarId.toLowerCase() !== calendarId.toLowerCase()) return;
+      const remoteCalendar = notification.Calendar;
+      if (!remoteCalendar) return;
+
+      setTasks((prev) => mergeCalendarWithUnsavedTasks(remoteCalendar, prev));
+
+      const previousSynced = syncedTitleRef.current;
+      const remoteName = remoteCalendar.Name ?? "Untitled calendar";
+      setSyncedTitle(remoteName);
+
+      const currentTitle = titleRef.current;
+      const isEditing = editingTitleRef.current;
+      const titleDirty = currentTitle.trim() !== previousSynced.trim();
+      if (!isEditing && !titleDirty) {
+        setTitle(remoteName);
+      }
+
+      if (notification.UpdatedBy !== user?.id) {
+        const actorName = notification.UpdatedByName && notification.UpdatedByName.trim().length > 0
+          ? notification.UpdatedByName
+          : "A collaborator";
+        setSaveMessage(`${actorName} updated this calendar.`);
+      }
+      setSaveError(undefined);
+    };
+
     connection.on("PresenceSnapshot", handleSnapshot);
     connection.on("ChatMessageReceived", handleChatMessage);
+    connection.on("CalendarUpdated", handleCalendarUpdated);
     connection.onreconnecting(() => {
       if (!active) return;
       setRealtimeReady(false);
@@ -398,6 +492,7 @@ function CalendarBuilderPageInner() {
       active = false;
       connection.off("PresenceSnapshot", handleSnapshot);
       connection.off("ChatMessageReceived", handleChatMessage);
+      connection.off("CalendarUpdated", handleCalendarUpdated);
       const joinedId = joinedCalendarIdRef.current;
       if (joinedId) {
         connection.invoke("LeaveCalendar", joinedId).catch(() => undefined);
@@ -409,7 +504,7 @@ function CalendarBuilderPageInner() {
         hubConnectionRef.current = null;
       }
     };
-  }, [calendarId, selfParticipant]);
+  }, [calendarId, selfParticipant, user?.id]);
 
   const {
     calendar: loadedCalendar,
@@ -460,6 +555,12 @@ function CalendarBuilderPageInner() {
 
   useEffect(() => {
     if (!calendarId) {
+      setSyncedTitle(title);
+    }
+  }, [calendarId, title]);
+
+  useEffect(() => {
+    if (!calendarId) {
       setTasks([]);
       setLoadError(undefined);
       return;
@@ -476,7 +577,9 @@ function CalendarBuilderPageInner() {
       setLoadError("Calendar not found.");
       return;
     }
-    setTitle(loadedCalendar.Name ?? "Untitled calendar");
+    const remoteName = loadedCalendar.Name ?? "Untitled calendar";
+    setTitle(remoteName);
+    setSyncedTitle(remoteName);
     const mapped = loadedCalendar.Tasks.map((dto) => taskDtoToCalendarTask(dto, loadedCalendar.Id)).sort(sortByStart);
     setTasks(mapped);
     setLoadError(undefined);
@@ -562,6 +665,9 @@ function CalendarBuilderPageInner() {
       const normalizedName = persisted.Name ?? title;
       if (normalizedName && normalizedName !== title) {
         setTitle(normalizedName);
+      }
+      if (normalizedName) {
+        setSyncedTitle(normalizedName);
       }
       const syncedTasks = (persisted.Tasks ?? []).map((dto) => taskDtoToCalendarTask(dto, persisted.Id)).sort(sortByStart);
       setTasks(syncedTasks);
