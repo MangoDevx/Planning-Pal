@@ -24,7 +24,8 @@ public static class ClientDtos
         string? ResolvedTimeZone,
         DateTimeOffset TimeUtc,
         string? LastUpdatedByTimeZone,
-        string? LastUpdatedByName);
+        string? LastUpdatedByName,
+        string? Status);
 
     public sealed record CalendarDto(
         Guid Id,
@@ -59,7 +60,8 @@ public static class ClientDtos
         bool? Optional,
         double? Weight,
         Guid? LastUpdatedBy,
-        DateTimeOffset? LastUpdatedAt);
+        DateTimeOffset? LastUpdatedAt,
+        string? Status);
 
     public sealed record SetPriorityRequest(Guid CalendarId, bool IsPriority);
 
@@ -168,7 +170,8 @@ public static class ClientDtos
                     zone.Id,
                     utc,
                     t.LastUpdatedByTimeZone,
-                    ResolveUserName(t.LastUpdatedBy));
+                    ResolveUserName(t.LastUpdatedBy),
+                    "unchanged");
             })
             .ToArray();
 

@@ -12,7 +12,7 @@ import { useCalendar } from "@/lib/hooks/useCalendar";
 import { useColors } from "@/lib/hooks/useColors";
 import { useLabels } from "@/lib/hooks/useLabels";
 import { saveCalendar } from "@/lib/api/calendars";
-import { CalendarTask, taskDtoToCalendarTask, CALENDAR_PERMISSION } from "@/lib/types/calendar";
+import { CalendarTask, taskDtoToCalendarTask, CALENDAR_PERMISSION, TaskStatus } from "@/lib/types/calendar";
 import type { Label } from "@/lib/types/labels";
 import SideRail from "@/app/components/SideRail";
 import { buildTonePalette } from "@/lib/utils/colorPalette";
@@ -120,6 +120,29 @@ function buildTaskFromForm(
   const resolvedTimeZone = detectedTimeZone ?? existing?.timeZone ?? existing?.resolvedTimeZone ?? undefined;
   const sourceTimeZone = existing?.sourceTimeZone ?? resolvedTimeZone ?? detectedTimeZone ?? undefined;
 
+  const hasExisting = Boolean(existing);
+
+  let changed = !existing;
+
+  if (existing) {
+    if (existing.title !== values.title) changed = true;
+    if (existing.tone !== tone) changed = true;
+    if (existing.labelId !== labelDetail?.id) changed = true;
+    if (existing.optional !== values.optional) changed = true;
+    if (existing.start.getTime() !== start.getTime()) changed = true;
+    if ((existing.end?.getTime() ?? 0) !== end.getTime()) changed = true;
+    if (existing.resolvedTimeZone !== resolvedTimeZone) changed = true;
+    if (existing.sourceTimeZone !== sourceTimeZone) changed = true;
+  }
+
+  const status: TaskStatus = !hasExisting
+    ? "created"
+    : existing!.status === "created"
+      ? "created"
+      : changed
+        ? "updated"
+        : "unchanged";
+
   return {
     id: existing?.id ?? generateId(),
     title: values.title,
@@ -141,6 +164,7 @@ function buildTaskFromForm(
     lastUpdatedAt: existing?.lastUpdatedAt,
     lastUpdatedByName: existing?.lastUpdatedByName,
     lastUpdatedByTimeZone: resolvedTimeZone ?? existing?.lastUpdatedByTimeZone,
+    status,
   };
 }
 
@@ -317,9 +341,17 @@ function CalendarBuilderPageInner() {
     if (!canEdit) return;
     if (!modalState || modalState.mode !== "edit") return;
     const targetId = modalState.task.id;
-    setTasks((prev) => prev.filter((task) => task.id !== targetId));
+    setTasks((prev) => {
+      const target = prev.find((task) => task.id === targetId);
+      if (!target) return prev;
+      if (target.status === "created") {
+        return prev.filter((task) => task.id !== targetId);
+      }
+      return prev.map((task) => (task.id === targetId ? { ...task, status: "deleted" } : task));
+    });
     setSaveMessage(undefined);
     setSaveError(undefined);
+    setModalState(null);
   };
 
   const handleSave = async () => {
@@ -348,6 +380,7 @@ function CalendarBuilderPageInner() {
   };
 
   const visibleTasks = useMemo(() => tasks.filter((task) => {
+    if (task.status === "deleted") return false;
     return (
       task.start.getFullYear() === cursor.getFullYear() &&
       task.start.getMonth() === cursor.getMonth()

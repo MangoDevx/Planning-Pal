@@ -7,6 +7,8 @@ export const CALENDAR_PERMISSION = {
   Editor: 1 as CalendarPermissionLevel,
 } as const;
 
+export type TaskStatus = "created" | "updated" | "deleted" | "unchanged";
+
 export type CalendarTask = {
   id: string;
   title: string;
@@ -22,13 +24,14 @@ export type CalendarTask = {
   weight?: number;
   lastUpdatedBy?: string;
   lastUpdatedAt?: Date;
-  lastUpdatedByName?: string;
   important?: boolean;
   timeZone?: string;
   sourceTimeZone?: string;
   resolvedTimeZone?: string;
   timeUtc?: Date;
   lastUpdatedByTimeZone?: string;
+  lastUpdatedByName?: string;
+  status?: TaskStatus;
 };
 
 export type CalendarTaskDto = {
@@ -49,6 +52,7 @@ export type CalendarTaskDto = {
   LastUpdatedAt?: string | null;
   LastUpdatedByTimeZone?: string | null;
   LastUpdatedByName?: string | null;
+  Status?: TaskStatus | null;
 };
 
 export type CalendarDto = {
@@ -152,6 +156,7 @@ export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string):
     timeUtc,
     lastUpdatedByTimeZone: dto.LastUpdatedByTimeZone ?? undefined,
     lastUpdatedByName: dto.LastUpdatedByName ?? undefined,
+    status: dto.Status ?? "unchanged",
   };
 }
 
@@ -176,5 +181,7 @@ export function calendarTaskToDto(task: CalendarTask, fallbackTimeZone?: string 
     LastUpdatedBy: task.lastUpdatedBy ?? null,
     LastUpdatedAt: task.lastUpdatedAt ? task.lastUpdatedAt.toISOString() : null,
     LastUpdatedByTimeZone: task.lastUpdatedByTimeZone ?? null,
+    LastUpdatedByName: task.lastUpdatedByName ?? null,
+    Status: task.status ?? "unchanged",
   };
 }

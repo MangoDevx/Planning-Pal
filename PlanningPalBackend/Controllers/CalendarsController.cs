@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -447,12 +448,38 @@ public sealed class CalendarsController(
             ? new Dictionary<Guid, DbCalendarModels.CalendarTask>()
             : calendar.Tasks.ToDictionary(t => t.Id);
 
+        var tasksToDeleteExplicit = new List<DbCalendarModels.CalendarTask>();
+
         foreach (var reqTask in request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
         {
             var taskId = reqTask.Id.HasValue && reqTask.Id.Value != Guid.Empty ? reqTask.Id.Value : Guid.NewGuid();
+            var status = (reqTask.Status ?? (reqTask.Id.HasValue ? "updated" : "created")).Trim().ToLowerInvariant();
 
-            DbCalendarModels.CalendarTask task;
-            if (!existingTasks.TryGetValue(taskId, out task!))
+            DbCalendarModels.CalendarTask? task = null;
+            var isExisting = existingTasks.TryGetValue(taskId, out var existingTask);
+
+            if (status is not ("created" or "updated" or "deleted" or "unchanged"))
+            {
+                status = isExisting ? "updated" : "created";
+            }
+
+            if (status == "deleted")
+            {
+                if (isExisting && existingTask is not null)
+                {
+                    tasksToDeleteExplicit.Add(existingTask);
+                    existingTasks.Remove(taskId);
+                }
+                continue;
+            }
+
+            if (status == "unchanged" && isExisting)
+            {
+                existingTasks.Remove(taskId);
+                continue;
+            }
+
+            if (!isExisting || existingTask is null)
             {
                 task = new DbCalendarModels.CalendarTask
                 {
@@ -460,12 +487,10 @@ public sealed class CalendarsController(
                     CalendarId = calendar.Id,
                 };
                 db.CalendarTasks.Add(task);
-                task.LastUpdatedBy = user.Id;
-                task.LastUpdatedAt = now;
-                task.LastUpdatedByTimeZone = uploaderZone.Id;
             }
             else
             {
+                task = existingTask;
                 existingTasks.Remove(taskId);
             }
 
@@ -506,7 +531,7 @@ public sealed class CalendarsController(
             var previousOptional = task.Optional;
             var previousWeight = task.Weight;
 
-            bool changed = false;
+            var changed = !isExisting;
 
             if (!string.Equals(previousName, name, StringComparison.Ordinal))
             {
@@ -570,6 +595,11 @@ public sealed class CalendarsController(
                 task.LastUpdatedAt = now;
                 task.LastUpdatedByTimeZone = uploaderZone.Id;
             }
+        }
+
+        if (tasksToDeleteExplicit.Count > 0)
+        {
+            db.CalendarTasks.RemoveRange(tasksToDeleteExplicit);
         }
 
         if (existingTasks.Count > 0)
