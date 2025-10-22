@@ -23,7 +23,8 @@ public static class ClientDtos
         string? SourceTimeZone,
         string? ResolvedTimeZone,
         DateTimeOffset TimeUtc,
-        string? LastUpdatedByTimeZone);
+        string? LastUpdatedByTimeZone,
+        string? LastUpdatedByName);
 
     public sealed record CalendarDto(
         Guid Id,
@@ -32,6 +33,7 @@ public static class ClientDtos
         bool IsPriority,
         DateTimeOffset UpdatedAt,
         Guid? LastUpdatedBy,
+        string? LastUpdatedByName,
         string ResolvedTimeZone,
         int TaskCount,
         IReadOnlyCollection<CalendarTaskDto> Tasks,
@@ -126,10 +128,21 @@ public static class ClientDtos
         IEnumerable<DbCalendarModels.CalendarTask>? tasksOverride = null,
         DateTimeZone? viewerZone = null,
         Guid? viewerUserId = null,
-        DbCalendarModels.CalendarSession? activeSession = null)
+        DbCalendarModels.CalendarSession? activeSession = null,
+        IReadOnlyDictionary<Guid, DbAuthModels.User>? userLookup = null)
     {
         var tasksSource = includeTasks ? (tasksOverride ?? calendar.Tasks) : Array.Empty<DbCalendarModels.CalendarTask>();
         var zone = viewerZone ?? DateTimeZone.Utc;
+
+        string? ResolveUserName(Guid? id)
+        {
+            if (!id.HasValue || userLookup is null)
+            {
+                return null;
+            }
+
+            return userLookup.TryGetValue(id.Value, out var record) ? record.Name : null;
+        }
 
         var tasks = tasksSource
             .OrderBy(t => t.Time)
@@ -154,7 +167,8 @@ public static class ClientDtos
                     t.SourceTimeZone,
                     zone.Id,
                     utc,
-                    t.LastUpdatedByTimeZone);
+                    t.LastUpdatedByTimeZone,
+                    ResolveUserName(t.LastUpdatedBy));
             })
             .ToArray();
 
@@ -162,6 +176,7 @@ public static class ClientDtos
         var accessLevel = isOwner
             ? DbCalendarModels.CalendarPermissionLevel.Editor
             : activeSession?.Permission ?? DbCalendarModels.CalendarPermissionLevel.Viewer;
+        var lastUpdatedByName = ResolveUserName(calendar.LastUpdatedBy);
 
         return new CalendarDto(
             calendar.Id,
@@ -170,6 +185,7 @@ public static class ClientDtos
             calendar.IsPriority,
             calendar.UpdatedAt,
             calendar.LastUpdatedBy,
+            lastUpdatedByName,
             zone.Id,
             taskCount,
             tasks,

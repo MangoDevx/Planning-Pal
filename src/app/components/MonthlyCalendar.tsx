@@ -165,14 +165,17 @@ const baseCellClass = [
             <ul className="grid gap-2">
               {activeTasks.map((task) => {
                 const { className: toneClassName, style: toneStyle } = getTonePresentation(task.tone, task.color, palette);
+                const updatedAtLabel = task.lastUpdatedAt ? task.lastUpdatedAt.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : null;
+                const updatedByLabel = task.lastUpdatedByName ?? undefined;
                 return (
                   <li
                     key={task.id}
-                    className="rounded-xl border border-white/10 bg-white/12 px-4 py-3 text-sm text-white/90 shadow-sm shadow-black/25"
+                    className={`flex flex-col gap-2 rounded-xl px-4 py-3 text-sm text-white/90 shadow-sm shadow-black/25 ${toneClassName}`}
+                    style={toneStyle}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className={`flex flex-col gap-1 rounded-lg px-3 py-2 ${toneClassName}`} style={toneStyle}>
-                        <span className="text-xs font-semibold uppercase tracking-wide">{timeLabel(task.start)}</span>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold uppercase tracking-wide opacity-80">{timeLabel(task.start)}</span>
                         <span className="text-base font-semibold text-white/95">{task.title}</span>
                       </div>
                       {allowTaskActions && (
@@ -185,6 +188,12 @@ const baseCellClass = [
                         </button>
                       )}
                     </div>
+                    {(updatedByLabel || updatedAtLabel) && (
+                      <p className="text-[11px] text-white/65">
+                        {updatedByLabel ? `Updated by ${updatedByLabel}` : "Updated"}
+                        {updatedAtLabel ? ` · ${updatedAtLabel}` : ""}
+                      </p>
+                    )}
                   </li>
                 );
               })}

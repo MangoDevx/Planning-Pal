@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Tone } from "@/lib/types/calendar";
+import { CalendarTask, Tone } from "@/lib/types/calendar";
 import { buildTonePalette, FALLBACK_TONE_COLOR, resolvePaletteColor } from "@/lib/utils/colorPalette";
 
 export type CalendarTaskFormValues = {
@@ -18,6 +18,7 @@ export default function CalendarTaskModal({
   mode,
   initialDate,
   task,
+  sourceTask,
   onClose,
   onSubmit,
   onDelete,
@@ -35,6 +36,7 @@ export default function CalendarTaskModal({
   mode: "create" | "edit";
   initialDate: Date;
   task?: CalendarTaskFormValues;
+  sourceTask?: CalendarTask;
   onClose: () => void;
   onSubmit: (values: CalendarTaskFormValues) => void;
   onDelete?: () => void;
@@ -175,6 +177,11 @@ export default function CalendarTaskModal({
     onClose();
   };
 
+  const updatedByName = sourceTask?.lastUpdatedByName;
+  const updatedAtLabel = sourceTask?.lastUpdatedAt
+    ? sourceTask.lastUpdatedAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+    : null;
+
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
       <form
@@ -187,6 +194,12 @@ export default function CalendarTaskModal({
               {mode === "create" ? "Add task" : "Edit task"}
             </h2>
             <p className="text-xs text-white/60">Set name, date, and tone.</p>
+            {mode === "edit" && (updatedByName || updatedAtLabel) && (
+              <p className="mt-1 text-[11px] text-white/55">
+                {`Last updated by ${updatedByName ?? "Unknown user"}`}
+                {updatedAtLabel ? ` • ${updatedAtLabel}` : ""}
+              </p>
+            )}
           </div>
           <button
             type="button"

@@ -137,6 +137,9 @@ function buildTaskFromForm(
     resolvedTimeZone,
     sourceTimeZone,
     timeUtc,
+    lastUpdatedBy: existing?.lastUpdatedBy,
+    lastUpdatedAt: existing?.lastUpdatedAt,
+    lastUpdatedByName: existing?.lastUpdatedByName,
     lastUpdatedByTimeZone: resolvedTimeZone ?? existing?.lastUpdatedByTimeZone,
   };
 }
@@ -690,6 +693,7 @@ function CalendarBuilderPageInner() {
         mode={modalState?.mode ?? "create"}
         initialDate={modalInitialDate}
         task={modalInitialTask}
+        sourceTask={modalState?.mode === "edit" ? modalState.task : undefined}
         onClose={() => setModalState(null)}
         onSubmit={handleSubmitTask}
         onDelete={modalState?.mode === "edit" ? handleDeleteTask : undefined}

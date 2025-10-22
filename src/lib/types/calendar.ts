@@ -22,6 +22,7 @@ export type CalendarTask = {
   weight?: number;
   lastUpdatedBy?: string;
   lastUpdatedAt?: Date;
+  lastUpdatedByName?: string;
   important?: boolean;
   timeZone?: string;
   sourceTimeZone?: string;
@@ -47,6 +48,7 @@ export type CalendarTaskDto = {
   LastUpdatedBy?: string | null;
   LastUpdatedAt?: string | null;
   LastUpdatedByTimeZone?: string | null;
+  LastUpdatedByName?: string | null;
 };
 
 export type CalendarDto = {
@@ -56,6 +58,7 @@ export type CalendarDto = {
   IsPriority?: boolean;
   UpdatedAt?: string | null;
   LastUpdatedBy?: string | null;
+  LastUpdatedByName?: string | null;
   ResolvedTimeZone?: string | null;
   TaskCount?: number;
   Tasks: CalendarTaskDto[];
@@ -148,6 +151,7 @@ export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string):
     resolvedTimeZone: dto.ResolvedTimeZone ?? dto.TimeZone ?? undefined,
     timeUtc,
     lastUpdatedByTimeZone: dto.LastUpdatedByTimeZone ?? undefined,
+    lastUpdatedByName: dto.LastUpdatedByName ?? undefined,
   };
 }
 

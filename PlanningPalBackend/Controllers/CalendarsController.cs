@@ -63,13 +63,56 @@ public sealed class CalendarsController(
             .Where(s => s.UserId == user.Id && s.RevokedAt == null)
             .ToListAsync(cancellationToken);
 
+        var userIds = new HashSet<Guid> { user.Id };
+        foreach (var entry in ownedCalendars)
+        {
+            userIds.Add(entry.Calendar.UserId);
+            if (entry.Calendar.LastUpdatedBy.HasValue)
+            {
+                userIds.Add(entry.Calendar.LastUpdatedBy.Value);
+            }
+        }
+
+        foreach (var session in sharedCalendars)
+        {
+            if (session.Calendar is null)
+            {
+                continue;
+            }
+
+            userIds.Add(session.Calendar.UserId);
+            if (session.Calendar.LastUpdatedBy.HasValue)
+            {
+                userIds.Add(session.Calendar.LastUpdatedBy.Value);
+            }
+            if (session.UserId != Guid.Empty)
+            {
+                userIds.Add(session.UserId);
+            }
+            if (session.CreatedByUserId != Guid.Empty)
+            {
+                userIds.Add(session.CreatedByUserId);
+            }
+            if (session.RevokedByUserId.HasValue)
+            {
+                userIds.Add(session.RevokedByUserId.Value);
+            }
+        }
+
+        var userLookup = await db.Users
+            .AsNoTracking()
+            .Where(u => userIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, cancellationToken);
+
         var ownedDtos = ownedCalendars
             .Select(c => ClientDtos.ToCalendarDto(
                 c.Calendar,
                 c.TaskCount,
                 includeTasks: false,
                 viewerZone: viewerZone,
-                viewerUserId: user.Id))
+                viewerUserId: user.Id,
+                activeSession: null,
+                userLookup: userLookup))
             .ToArray();
 
         var sharedDtos = sharedCalendars
@@ -80,7 +123,8 @@ public sealed class CalendarsController(
                 includeTasks: false,
                 viewerZone: viewerZone,
                 viewerUserId: user.Id,
-                activeSession: s))
+                activeSession: s,
+                userLookup: userLookup))
             .ToArray();
 
         var payload = new ClientDtos.CalendarListDto(
@@ -152,13 +196,43 @@ public sealed class CalendarsController(
             session.LastSeenAt = now;
         }
 
+        var userIds = new HashSet<Guid> { user.Id, calendar.UserId };
+        if (calendar.LastUpdatedBy.HasValue)
+        {
+            userIds.Add(calendar.LastUpdatedBy.Value);
+        }
+
+        foreach (var task in calendar.Tasks)
+        {
+            if (task.LastUpdatedBy.HasValue)
+            {
+                userIds.Add(task.LastUpdatedBy.Value);
+            }
+        }
+
+        if (session is not null)
+        {
+            userIds.Add(session.UserId);
+            userIds.Add(session.CreatedByUserId);
+            if (session.RevokedByUserId.HasValue)
+            {
+                userIds.Add(session.RevokedByUserId.Value);
+            }
+        }
+
+        var userLookup = await db.Users
+            .AsNoTracking()
+            .Where(u => userIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, cancellationToken);
+
         var dto = ClientDtos.ToCalendarDto(
             calendar,
             calendar.Tasks.Count,
             includeTasks: true,
             viewerZone: viewerZone,
             viewerUserId: user.Id,
-            activeSession: session);
+            activeSession: session,
+            userLookup: userLookup);
         return Ok(dto);
     }
 
@@ -223,13 +297,43 @@ public sealed class CalendarsController(
             session.LastSeenAt = now;
         }
 
+        var userIds = new HashSet<Guid> { user.Id, calendar.UserId };
+        if (calendar.LastUpdatedBy.HasValue)
+        {
+            userIds.Add(calendar.LastUpdatedBy.Value);
+        }
+
+        foreach (var task in calendar.Tasks)
+        {
+            if (task.LastUpdatedBy.HasValue)
+            {
+                userIds.Add(task.LastUpdatedBy.Value);
+            }
+        }
+
+        if (session is not null)
+        {
+            userIds.Add(session.UserId);
+            userIds.Add(session.CreatedByUserId);
+            if (session.RevokedByUserId.HasValue)
+            {
+                userIds.Add(session.RevokedByUserId.Value);
+            }
+        }
+
+        var userLookup = await db.Users
+            .AsNoTracking()
+            .Where(u => userIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, cancellationToken);
+
         var dto = ClientDtos.ToCalendarDto(
             calendar,
             calendar.Tasks.Count,
             includeTasks: true,
             viewerZone: viewerZone,
             viewerUserId: user.Id,
-            activeSession: session);
+            activeSession: session,
+            userLookup: userLookup);
         return Ok(dto);
     }
 
@@ -428,13 +532,32 @@ public sealed class CalendarsController(
             .SingleAsync(c => c.Id == calendar.Id, cancellationToken);
 
         var viewerZone = ResolveViewerZone();
+        var calendarUserIds = new HashSet<Guid> { user.Id, persistedCalendar.UserId };
+        if (persistedCalendar.LastUpdatedBy.HasValue)
+        {
+            calendarUserIds.Add(persistedCalendar.LastUpdatedBy.Value);
+        }
+        foreach (var task in persistedCalendar.Tasks)
+        {
+            if (task.LastUpdatedBy.HasValue)
+            {
+                calendarUserIds.Add(task.LastUpdatedBy.Value);
+            }
+        }
+
+        var userLookup = await db.Users
+            .AsNoTracking()
+            .Where(u => calendarUserIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, cancellationToken);
+
         var dto = ClientDtos.ToCalendarDto(
             persistedCalendar,
             persistedCalendar.Tasks.Count,
             includeTasks: true,
             viewerZone: viewerZone,
             viewerUserId: user.Id,
-            activeSession: isOwner ? null : activeSession);
+            activeSession: isOwner ? null : activeSession,
+            userLookup: userLookup);
         if (isNew)
         {
             return Created($"/api/calendars/{dto.Id}", dto);
@@ -540,12 +663,31 @@ public sealed class CalendarsController(
         await db.SaveChangesAsync(cancellationToken);
 
         var viewerZone = ResolveViewerZone();
+        var userIdsForPriority = new HashSet<Guid> { user.Id, calendar.UserId };
+        if (calendar.LastUpdatedBy.HasValue)
+        {
+            userIdsForPriority.Add(calendar.LastUpdatedBy.Value);
+        }
+        foreach (var task in calendar.Tasks)
+        {
+            if (task.LastUpdatedBy.HasValue)
+            {
+                userIdsForPriority.Add(task.LastUpdatedBy.Value);
+            }
+        }
+
+        var userLookup = await db.Users
+            .AsNoTracking()
+            .Where(u => userIdsForPriority.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, cancellationToken);
+
         var dto = ClientDtos.ToCalendarDto(
             calendar,
             calendar.Tasks.Count,
             includeTasks: true,
             viewerZone: viewerZone,
-            viewerUserId: user.Id);
+            viewerUserId: user.Id,
+            userLookup: userLookup);
         return Ok(dto);
     }
 

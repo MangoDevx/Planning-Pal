@@ -29,11 +29,14 @@ function parseUpdatedAt(timestamp?: string | null) {
 }
 
 function describeUpdater(calendar: CalendarDto, currentUserId?: string | null) {
-  if (!calendar.LastUpdatedBy) return "Unknown";
-  if (currentUserId && calendar.LastUpdatedBy.toLowerCase() === currentUserId.toLowerCase()) {
+  if (currentUserId && calendar.LastUpdatedBy && calendar.LastUpdatedBy.toLowerCase() === currentUserId.toLowerCase()) {
     return "You";
   }
-  return `User ${calendar.LastUpdatedBy.slice(0, 8)}`;
+  const name = calendar.LastUpdatedByName?.trim();
+  if (name && name.length > 0) {
+    return name;
+  }
+  return "Unknown";
 }
 
 const CalendarSummaryCard = forwardRef<HTMLDivElement, CalendarSummaryCardProps>(
@@ -81,7 +84,10 @@ const CalendarSummaryCard = forwardRef<HTMLDivElement, CalendarSummaryCardProps>
             <div className="space-y-1">
               <h2 className="text-lg font-semibold">{getCalendarName(calendar)}</h2>
               <p className="text-xs text-white/60">
-                Last updated {updatedAtLabel} · {updatedByLabel}
+                {updatedAtLabel ? `Last updated ${updatedAtLabel}` : "Not updated yet"}
+              </p>
+              <p className="text-[11px] text-white/55">
+                Updated by: {updatedByLabel}
               </p>
               <p className="flex items-center gap-1 text-[11px] text-white/55">
                 <Globe2 className="h-3 w-3" />
