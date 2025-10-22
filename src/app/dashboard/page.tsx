@@ -9,7 +9,7 @@ import SideRail from "@/app/components/SideRail";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
 import { usePriorityCalendar } from "@/lib/hooks/useCalendar";
 import { taskDtoToCalendarTask, CalendarTask } from "@/lib/types/calendar";
-import { deriveImportant, deriveToday, deriveUpcoming } from "@/lib/utils/calendar-derive";
+import { deriveToday, deriveUpcoming } from "@/lib/utils/calendar-derive";
 import DashboardCard from "@/app/components/DashboardCard";
 import NotesCard from "@/app/components/NotesCard";
 import { useColors } from "@/lib/hooks/useColors";
@@ -97,12 +97,10 @@ export default function Dashboard() {
 
   const todaysEvents = useMemo(() => deriveToday(allTasks), [allTasks]);
   const upcomingEvents = useMemo(() => deriveUpcoming(allTasks), [allTasks]);
-  const importantEvents = useMemo(() => {
-    const nonOptional = allTasks.filter((task) => !task.optional);
-    const flagged = deriveImportant(nonOptional, 3);
-    if (flagged.length > 0) return flagged;
-    return nonOptional.slice(0, Math.min(3, nonOptional.length));
-  }, [allTasks]);
+  const importantEvents = useMemo(
+    () => allTasks.filter((task) => !task.optional).sort(sortByStart),
+    [allTasks],
+  );
 
   const handleMonthChange = (next: Date) => {
     setVisibleMonth(new Date(next.getFullYear(), next.getMonth(), 1));
@@ -145,11 +143,11 @@ export default function Dashboard() {
       </div>
       <MobileTools />
 
-      <section className="mx-auto w-[min(1500px,96%)] flex-1 py-6">
+      <section className="mx-auto w-[min(1500px,96%)] flex-1 py-3">
         <div className="grid h-full gap-4 md:grid-cols-[auto_minmax(0,1fr)] items-stretch">
           <SideRail />
 
-          <div className="grid h-full min-h-0 gap-4 grid-cols-1 md:grid-cols-3 md:[grid-template-rows:repeat(2,minmax(0,1fr))]">
+          <div className="grid h-full min-h-0 gap-4 grid-cols-1 md:grid-cols-3 md:[grid-template-rows:minmax(0,1fr)_auto]">
             <DashboardCard title="Today" className="md:col-span-1 md:row-span-1 card-float" cardClass="glass glass-border text-white/90">
               <ul className="grid gap-2">
                 {todaysEvents.length === 0 && <li className="text-white/60 text-sm">No events today</li>}
@@ -212,10 +210,10 @@ export default function Dashboard() {
             <NotesCard className="md:col-span-1 md:row-span-1" cardClassName="max-h-full" />
 
             <DashboardCard
-              title={`Important events (${importantEvents.length})`}
+              title="Important events"
               className="md:col-span-1 md:row-span-1 card-float"
-              cardClass="glass glass-border text-white/90 flex flex-col"
-              bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1"
+              cardClass="glass glass-border text-white/90"
+              bodyClassName="max-h-60 min-h-0 overflow-y-auto pr-1"
             >
               <ul className="grid gap-2">
                 {importantEvents.length === 0 && <li className="text-white/60 text-sm">No highlighted tasks</li>}
@@ -231,10 +229,10 @@ export default function Dashboard() {
             </DashboardCard>
 
             <DashboardCard
-              title={`Upcoming events (${upcomingEvents.length})`}
+              title="Upcoming events"
               className="md:col-span-1 md:row-span-1 card-float"
-              cardClass="glass glass-border text-white/90 flex flex-col"
-              bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1"
+              cardClass="glass glass-border text-white/90"
+              bodyClassName="max-h-60 min-h-0 overflow-y-auto pr-1"
             >
               <ul className="grid gap-2">
                 {upcomingEvents.length === 0 && <li className="text-white/60 text-sm">Nothing upcoming</li>}
