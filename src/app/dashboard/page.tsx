@@ -143,46 +143,32 @@ export default function Dashboard() {
       </div>
       <MobileTools />
 
-      <section className="mx-auto w-[min(1500px,96%)] flex-1 py-6">
+      <section className="mx-auto w-[min(1500px,96%)] flex-1 py-3">
         <div className="grid h-full gap-4 md:grid-cols-[auto_minmax(0,1fr)] items-stretch">
           <SideRail />
 
           <div className="grid h-full min-h-0 gap-4 grid-cols-1 md:grid-cols-3 md:[grid-template-rows:repeat(2,minmax(0,1fr))]">
             <div className="md:col-span-1 md:row-span-2 flex flex-col gap-4">
-              <DashboardCard title="Today" className="card-float" cardClass="glass glass-border text-white/90">
-                <ul className="grid gap-2">
-                  {todaysEvents.length === 0 && <li className="text-white/60 text-sm">No events today</li>}
-                  {todaysEvents.map((task) => (
-                    <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
-                      <span>{task.title}</span>
-                      <span className="pill-time">
-                        <Clock className="inline h-3 w-3 mr-1" />
-                        {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </DashboardCard>
+              <div className="flex-[0_0_60%] min-h-0">
+                <DashboardCard title="Today" className="card-float h-full" cardClass="glass glass-border text-white/90 h-full">
+                  <ul className="grid gap-2">
+                    {todaysEvents.length === 0 && <li className="text-white/60 text-sm">No events today</li>}
+                    {todaysEvents.map((task) => (
+                      <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
+                        <span>{task.title}</span>
+                        <span className="pill-time">
+                          <Clock className="inline h-3 w-3 mr-1" />
+                          {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </DashboardCard>
+              </div>
 
-              <DashboardCard
-                title={`Upcoming events (${upcomingEvents.length})`}
-                className="flex-1 card-float"
-                cardClass="glass glass-border text-white/90 flex flex-col h-full"
-                bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1"
-              >
-                <ul className="grid gap-2">
-                  {upcomingEvents.length === 0 && <li className="text-white/60 text-sm">Nothing upcoming</li>}
-                  {upcomingEvents.map((task) => (
-                    <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
-                      <span>{task.title}</span>
-                      <span className="pill-time">
-                        {task.start.toLocaleDateString([], { weekday: "short" })}{" "}
-                        {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </DashboardCard>
+              <div className="flex-[0_0_40%] min-h-0">
+                <NotesCard className="card-float h-full" cardClassName="h-full" />
+              </div>
             </div>
 
             <DashboardCard
@@ -230,10 +216,10 @@ export default function Dashboard() {
             </DashboardCard>
 
             <DashboardCard
-              title={`Important events (${importantEvents.length})`}
+              title="Important events"
               className="md:col-span-1 md:row-span-1 card-float"
-              cardClass="glass glass-border text-white/90 flex flex-col"
-              bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1"
+              cardClass="glass glass-border text-white/90"
+              bodyClassName="max-h-60 min-h-0 overflow-y-auto pr-1"
             >
               <ul className="grid gap-2">
                 {importantEvents.length === 0 && <li className="text-white/60 text-sm">No highlighted tasks</li>}
@@ -248,7 +234,25 @@ export default function Dashboard() {
               </ul>
             </DashboardCard>
 
-            <NotesCard className="md:col-span-1 md:row-span-1 card-float" cardClassName="max-h-full" />
+            <DashboardCard
+              title={`Upcoming events (${upcomingEvents.length})`}
+              className="md:col-span-1 md:row-span-1 card-float"
+              cardClass="glass glass-border text-white/90 flex flex-col"
+              bodyClassName="max-h-60 min-h-0 overflow-y-auto pr-1"
+            >
+              <ul className="grid gap-2">
+                {upcomingEvents.length === 0 && <li className="text-white/60 text-sm">Nothing upcoming</li>}
+                {upcomingEvents.map((task) => (
+                  <li key={task.id} className="pill tone-pill" style={toneToPillStyle(task.tone)}>
+                    <span>{task.title}</span>
+                    <span className="pill-time">
+                      {task.start.toLocaleDateString([], { weekday: "short" })}{" "}
+                      {task.start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </DashboardCard>
           </div>
         </div>
       </section>
