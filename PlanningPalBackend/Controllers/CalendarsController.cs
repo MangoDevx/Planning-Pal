@@ -193,13 +193,17 @@ public sealed class CalendarsController(
 
         if (calendar is null)
         {
-            session = await db.CalendarSessions
+            var priorityCandidates = await db.CalendarSessions
                 .AsNoTracking()
                 .Include(s => s.Calendar)
                     .ThenInclude(c => c!.Tasks)
                 .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.Calendar != null && s.Calendar.IsPriority)
+                .ToListAsync(cancellationToken);
+
+            session = priorityCandidates
+                .Where(s => s.Calendar is not null)
                 .OrderByDescending(s => s.Calendar!.UpdatedAt)
-                .FirstOrDefaultAsync(cancellationToken);
+                .FirstOrDefault();
 
             if (session?.Calendar is null)
             {
