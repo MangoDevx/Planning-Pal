@@ -62,10 +62,7 @@ public sealed class CalendarShareEmailService(
 
         var request = new SendSmtpEmail
         {
-            To = new List<SendSmtpEmailTo>
-            {
-                new(payload.Email, payload.DisplayName ?? payload.Email)
-            },
+            To = [new SendSmtpEmailTo(payload.Email, payload.DisplayName ?? payload.Email)],
             TemplateId = templateId,
             Params = new Dictionary<string, object>
             {
