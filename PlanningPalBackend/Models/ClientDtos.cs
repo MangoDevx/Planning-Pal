@@ -104,7 +104,7 @@ public static class ClientDtos
     public sealed record CalendarShareDto(
         Guid Id,
         Guid CalendarId,
-        Guid UserId,
+        Guid? UserId,
         bool IsOwner,
         string? Email,
         string Name,
@@ -115,7 +115,8 @@ public static class ClientDtos
         string? ShareToken,
         DateTimeOffset? ShareTokenExpiresAt,
         DateTimeOffset? RevokedAt,
-        Guid? RevokedByUserId);
+        Guid? RevokedByUserId,
+        string Status);
 
     public sealed record CreateCalendarShareRequest(string Email, DbCalendarModels.CalendarPermissionLevel Permission);
 
@@ -244,23 +245,33 @@ public static class ClientDtos
 
     public static CalendarShareDto ToCalendarShareDto(
         DbCalendarModels.CalendarSession session,
-        DbAuthModels.User user)
+        DbAuthModels.User? user)
     {
+        var hasAccount = session.UserId.HasValue && session.UserId != Guid.Empty;
+        var status = hasAccount ? "accepted" : "pending";
+        var email = user?.Email ?? session.Email;
+        var name = user?.Name;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            name = email ?? "Pending invite";
+        }
+
         return new CalendarShareDto(
             session.Id,
             session.CalendarId,
             session.UserId,
             false,
-            user.Email,
-            user.Name,
-            user.AvatarUrl,
+            email,
+            name,
+            user?.AvatarUrl,
             session.Permission,
             session.CreatedAt,
             session.LastSeenAt,
             session.ShareToken,
             session.ShareTokenExpiresAt,
             session.RevokedAt,
-            session.RevokedByUserId);
+            session.RevokedByUserId,
+            status);
     }
 
     public static CalendarShareDto ToOwnerShareDto(
@@ -281,6 +292,7 @@ public static class ClientDtos
             null,
             null,
             null,
-            null);
+            null,
+            "owner");
     }
 }

@@ -53,17 +53,23 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasKey(s => s.Id);
             e.HasIndex(s => new { s.CalendarId, s.UserId })
                 .IsUnique()
-                .HasFilter($"{nameof(DbCalendarModels.CalendarSession.RevokedAt)} IS NULL");
+                .HasFilter($"{nameof(DbCalendarModels.CalendarSession.UserId)} IS NOT NULL AND {nameof(DbCalendarModels.CalendarSession.RevokedAt)} IS NULL");
+            e.HasIndex(s => new { s.CalendarId, s.EmailNormalized })
+                .IsUnique()
+                .HasFilter($"{nameof(DbCalendarModels.CalendarSession.UserId)} IS NULL AND {nameof(DbCalendarModels.CalendarSession.EmailNormalized)} IS NOT NULL AND {nameof(DbCalendarModels.CalendarSession.RevokedAt)} IS NULL");
             e.HasIndex(s => s.ShareToken)
                 .IsUnique()
                 .HasFilter($"{nameof(DbCalendarModels.CalendarSession.ShareToken)} IS NOT NULL");
             e.Property(s => s.ShareToken).HasMaxLength(200);
+            e.Property(s => s.Email).HasMaxLength(320);
+            e.Property(s => s.EmailNormalized).HasMaxLength(320);
             e.Property(s => s.Permission)
                 .HasConversion<int>();
             e.HasOne(s => s.User)
                 .WithMany()
                 .HasForeignKey(s => s.UserId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Cascade)
+                .IsRequired(false);
             e.HasOne(s => s.CreatedByUser)
                 .WithMany()
                 .HasForeignKey(s => s.CreatedByUserId)
