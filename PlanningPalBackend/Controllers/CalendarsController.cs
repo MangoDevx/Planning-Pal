@@ -99,9 +99,9 @@ public sealed class CalendarsController(
             {
                 userIds.Add(session.Calendar.LastUpdatedBy.Value);
             }
-            if (session.UserId != Guid.Empty)
+            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty)
             {
-                userIds.Add(session.UserId);
+                userIds.Add(session.UserId.Value);
             }
             if (session.CreatedByUserId != Guid.Empty)
             {
@@ -226,7 +226,10 @@ public sealed class CalendarsController(
 
         if (session is not null)
         {
-            userIds.Add(session.UserId);
+            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty)
+            {
+                userIds.Add(session.UserId.Value);
+            }
             userIds.Add(session.CreatedByUserId);
             if (session.RevokedByUserId.HasValue)
             {
@@ -327,7 +330,10 @@ public sealed class CalendarsController(
 
         if (session is not null)
         {
-            userIds.Add(session.UserId);
+            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty)
+            {
+                userIds.Add(session.UserId.Value);
+            }
             userIds.Add(session.CreatedByUserId);
             if (session.RevokedByUserId.HasValue)
             {
