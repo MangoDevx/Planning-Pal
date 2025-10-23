@@ -25,7 +25,7 @@ public sealed class CalendarShareEmailService(
     private readonly TransactionalEmailsApi _transactionalEmailsApi = transactionalEmailsApi;
     private readonly BrevoOptions _options = brevoOptions.Value;
     private readonly ILogger<CalendarShareEmailService> _logger = logger;
-    private const string AppBaseUrl = "https://planningpal.keithrm.com";
+    private const string AppBaseUrl = "https://planning.keithrm.com";
 
     public async Task SendInvitationAsync(CalendarShareEmailPayload payload, CancellationToken cancellationToken)
     {
