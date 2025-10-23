@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { Calendar, PlusCircle, Share2, LayoutDashboard, ChevronLeft, ChevronRight, Settings, LogOut } from "lucide-react";
+import { Calendar, PlusCircle, LayoutDashboard, ChevronLeft, ChevronRight, Settings, LogOut } from "lucide-react";
 import { logout } from "@/lib/api/auth";
 
 type SideRailProps = {
@@ -41,10 +41,6 @@ export default function SideRail({ flush = false }: SideRailProps) {
         <Link href="/calendars/builder" className={linkBase} aria-label="Create new calendar" title="Create new calendar">
           <PlusCircle className={`h-4 w-4 ${collapsed ? "text-accent" : "text-violet-300"}`} />
           {!collapsed && <span>New</span>}
-        </Link>
-        <Link href="/sessions" className={linkBase} aria-label="Sessions" title="Sessions">
-          <Share2 className={`h-4 w-4 ${collapsed ? "text-accent" : "text-amber-300"}`} />
-          {!collapsed && <span>Sessions</span>}
         </Link>
         <div className="flex flex-col gap-2 pt-3 border-t border-white/10">
           <Link href="/account/details" className={linkBase} aria-label="Account settings" title="Settings">

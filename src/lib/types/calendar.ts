@@ -79,7 +79,7 @@ export type CalendarsResponse = {
 export type CalendarShareDto = {
   Id: string;
   CalendarId: string;
-  UserId: string;
+  UserId?: string | null;
   IsOwner: boolean;
   Email?: string | null;
   Name?: string | null;
@@ -91,6 +91,7 @@ export type CalendarShareDto = {
   ShareTokenExpiresAt?: string | null;
   RevokedAt?: string | null;
   RevokedByUserId?: string | null;
+  Status: "owner" | "accepted" | "pending";
 };
 
 function normalizeOffset(offset?: string | null) {

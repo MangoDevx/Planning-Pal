@@ -1022,12 +1022,16 @@ public sealed class CalendarsController(
         session.Permission = request.Permission;
         await db.SaveChangesAsync(cancellationToken);
 
-        if (session.User is null)
+        var shareUser = session.User;
+
+        if (shareUser is null && session.UserId.HasValue)
         {
-            session.User = await db.Users.AsNoTracking().SingleAsync(u => u.Id == session.UserId, cancellationToken);
+            shareUser = await db.Users
+                .AsNoTracking()
+                .SingleAsync(u => u.Id == session.UserId.Value, cancellationToken);
         }
 
-        return Ok(ClientDtos.ToCalendarShareDto(session, session.User!));
+        return Ok(ClientDtos.ToCalendarShareDto(session, shareUser));
     }
 
     [HttpPost("{id:guid}/shares/{sessionId:guid}/revoke")]
@@ -1176,31 +1180,38 @@ public sealed class CalendarsController(
 
     private void QueueShareInviteEmail(
         DbAuthModels.User inviter,
-        DbAuthModels.User invitee,
+        DbAuthModels.User? invitee,
         string fallbackEmail,
         DbCalendarModels.Calendar calendar,
         DbCalendarModels.CalendarSession session)
     {
-        var email = invitee.Email ?? fallbackEmail;
+        var email = invitee?.Email ?? session.Email ?? fallbackEmail;
         if (string.IsNullOrWhiteSpace(email))
         {
-            _logger.LogDebug("Skipping invite email because email is empty for user {UserId}.", invitee.Id);
+            _logger.LogDebug(
+                "Skipping invite email because email is empty for calendar {CalendarId} (user: {UserId}).",
+                calendar.Id,
+                invitee?.Id);
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(session.ShareToken))
+        var recipientHasAccount = session.UserId.HasValue && session.UserId != Guid.Empty;
+
+        if (!recipientHasAccount && string.IsNullOrWhiteSpace(session.ShareToken))
         {
-            _logger.LogDebug("Skipping invite email because share token is missing for calendar {CalendarId}.", calendar.Id);
+            _logger.LogDebug(
+                "Skipping invite email because share token is missing for calendar {CalendarId}.",
+                calendar.Id);
             return;
         }
 
         var payload = new CalendarShareEmailPayload(
             email,
-            invitee.Name,
+            invitee?.Name ?? session.Email ?? email,
             inviter.Name,
             calendar.Id,
-            session.ShareToken!,
-            RecipientHasAccount: true);
+            session.ShareToken ?? string.Empty,
+            recipientHasAccount);
 
         try
         {

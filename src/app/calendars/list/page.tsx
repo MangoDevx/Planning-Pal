@@ -7,7 +7,6 @@ import {
   Home,
   Menu,
   PlusCircle,
-  Share2,
   X,
 } from "lucide-react";
 import SideRail from "@/app/components/SideRail";
@@ -49,9 +48,6 @@ function MobileTools() {
           </Link>
           <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
             <PlusCircle className="h-4 w-4" /> New calendar
-          </Link>
-          <Link href="/sessions" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
-            <Share2 className="h-4 w-4" /> Sessions
           </Link>
         </div>
       )}

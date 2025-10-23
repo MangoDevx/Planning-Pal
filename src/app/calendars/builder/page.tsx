@@ -194,7 +194,6 @@ function MobileTools() {
           <Link href="/dashboard" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><LayoutDashboard className="h-4 w-4" /> Dashboard</Link>
           <Link href="/calendars" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Calendar className="h-4 w-4" /> Calendars</Link>
           <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><PlusCircle className="h-4 w-4" /> New</Link>
-          <Link href="/sessions" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Share2 className="h-4 w-4" /> Sessions</Link>
         </div>
       )}
     </div>

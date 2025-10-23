@@ -7,10 +7,16 @@ import {
 } from "@/lib/api/calendars";
 import type { CalendarPermissionLevel, CalendarShareDto } from "@/lib/api/calendars";
 
+const STATUS_ORDER: Record<string, number> = {
+  owner: 0,
+  accepted: 1,
+  pending: 2,
+};
+
 function sortShares(list: CalendarShareDto[]) {
   return [...list].sort((a, b) => {
-    if (a.IsOwner && !b.IsOwner) return -1;
-    if (!a.IsOwner && b.IsOwner) return 1;
+    const statusDiff = (STATUS_ORDER[a.Status] ?? 99) - (STATUS_ORDER[b.Status] ?? 99);
+    if (statusDiff !== 0) return statusDiff;
     const aLabel = a.Name?.trim() || a.Email?.trim() || "";
     const bLabel = b.Name?.trim() || b.Email?.trim() || "";
     return aLabel.localeCompare(bLabel, undefined, { sensitivity: "base" });

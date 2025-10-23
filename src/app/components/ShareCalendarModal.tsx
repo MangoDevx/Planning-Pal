@@ -184,12 +184,19 @@ export default function ShareCalendarModal({
             {visibleShares.map((share) => {
               const key = share.Id && share.Id !== "00000000-0000-0000-0000-000000000000"
                 ? share.Id
-                : `owner-${share.UserId}`;
+                : `owner-${share.UserId ?? "owner"}`;
               const disabled = share.IsOwner || busyId === share.Id;
               const roleLabel = share.IsOwner ? "Owner" : PERMISSION_LABEL[share.Permission];
               const lastSeen = share.LastSeenAt ? new Date(share.LastSeenAt) : null;
               const lastSeenLabel = lastSeen && !Number.isNaN(+lastSeen)
                 ? lastSeen.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+                : null;
+              const statusChip = !share.IsOwner
+                ? share.Status === "pending"
+                  ? { label: "Pending invite", className: "bg-amber-500/20 text-amber-100 ring-1 ring-amber-400/30" }
+                  : share.Status === "accepted"
+                    ? { label: "Accepted", className: "bg-emerald-500/20 text-emerald-100 ring-1 ring-emerald-400/30" }
+                    : null
                 : null;
               return (
                 <li key={key} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -201,10 +208,15 @@ export default function ShareCalendarModal({
                       <p className="text-sm font-semibold text-white/90">
                         {share.Name?.trim() || share.Email || "Unknown user"}
                       </p>
-                      <p className="text-[11px] text-white/55">
-                        {roleLabel}
-                        {lastSeenLabel ? ` · Last active ${lastSeenLabel}` : ""}
-                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-white/55">
+                        <span>{roleLabel}</span>
+                        {statusChip && (
+                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusChip.className}`}>
+                            {statusChip.label}
+                          </span>
+                        )}
+                        {lastSeenLabel && <span>Last active {lastSeenLabel}</span>}
+                      </div>
                     </div>
                   </div>
                   {!share.IsOwner && (
