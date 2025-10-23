@@ -1,10 +1,12 @@
-using System.Diagnostics;
 using System.Net;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using NodaTime;
+using brevo_csharp.Api;
+using brevo_csharp.Client;
 using PlanningPalBackend;
 using PlanningPalBackend.Hubs;
 using PlanningPalBackend.Models;
@@ -32,6 +34,23 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddSingleton<IClock>(_ => NodaTime.SystemClock.Instance);
 builder.Services.AddSingleton<IDateTimeZoneProvider>(_ => DateTimeZoneProviders.Tzdb);
 builder.Services.AddSingleton<ICalendarPresenceTracker, CalendarPresenceTracker>();
+builder.Services.Configure<BrevoOptions>(builder.Configuration.GetSection(BrevoOptions.SectionName));
+builder.Services.AddSingleton(provider =>
+{
+    var options = provider.GetRequiredService<IOptions<BrevoOptions>>().Value;
+    var configuration = new Configuration
+    {
+        BasePath = "https://api.brevo.com/v3"
+    };
+
+    if (!string.IsNullOrWhiteSpace(options.ApiKey))
+    {
+        configuration.ApiKey["api-key"] = options.ApiKey;
+    }
+
+    return new TransactionalEmailsApi(configuration);
+});
+builder.Services.AddSingleton<ICalendarShareEmailService, CalendarShareEmailService>();
 
 builder.Services
     .AddSignalR()

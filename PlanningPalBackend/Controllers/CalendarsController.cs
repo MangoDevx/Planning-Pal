@@ -8,9 +8,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
 using PlanningPalBackend.Hubs;
 using PlanningPalBackend.Models;
+using PlanningPalBackend.Services;
 
 namespace PlanningPalBackend.Controllers;
 
@@ -23,14 +25,18 @@ public sealed class CalendarsController(
     IClock clock,
     IDateTimeZoneProvider timeZoneProvider,
     IHubContext<CalendarHub, ICalendarClient> calendarHub,
-    ILogger<CalendarsController> logger) : ControllerBase
+    ILogger<CalendarsController> logger,
+    IBackgroundTaskQueue taskQueue,
+    IServiceProvider serviceProvider) : ControllerBase
 {
     private readonly IDbContextFactory<AppDb> _dbFactory = dbFactory;
     private readonly IClock _clock = clock;
     private readonly IDateTimeZoneProvider _timeZoneProvider = timeZoneProvider;
     private readonly IHubContext<CalendarHub, ICalendarClient> _calendarHub = calendarHub;
     private readonly ILogger<CalendarsController> _logger = logger;
-    private static readonly TimeSpan ShareTokenLifetime = TimeSpan.FromDays(7);
+    private readonly IBackgroundTaskQueue _taskQueue = taskQueue;
+    private readonly IServiceProvider _serviceProvider = serviceProvider;
+    private static readonly TimeSpan ShareTokenLifetime = TimeSpan.FromMinutes(30);
 
     [HttpGet("list")]
     public async Task<ActionResult<ClientDtos.CalendarListDto>> GetUserCalendarList(CancellationToken cancellationToken = default)
@@ -954,6 +960,8 @@ public sealed class CalendarsController(
 
         await db.SaveChangesAsync(cancellationToken);
 
+        QueueShareInviteEmail(owner, targetUser, trimmedEmail, calendar, session);
+
         var dto = ClientDtos.ToCalendarShareDto(session, targetUser);
         return CreatedAtAction(nameof(GetCalendarShares), new { id }, dto);
     }
@@ -1158,6 +1166,49 @@ public sealed class CalendarsController(
         await db.SaveChangesAsync(cancellationToken);
 
         return Ok(ClientDtos.ToCalendarShareDto(session, user));
+    }
+
+    private void QueueShareInviteEmail(
+        DbAuthModels.User inviter,
+        DbAuthModels.User invitee,
+        string fallbackEmail,
+        DbCalendarModels.Calendar calendar,
+        DbCalendarModels.CalendarSession session)
+    {
+        var email = invitee.Email ?? fallbackEmail;
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            _logger.LogDebug("Skipping invite email because email is empty for user {UserId}.", invitee.Id);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(session.ShareToken))
+        {
+            _logger.LogDebug("Skipping invite email because share token is missing for calendar {CalendarId}.", calendar.Id);
+            return;
+        }
+
+        var payload = new CalendarShareEmailPayload(
+            email,
+            invitee.Name,
+            inviter.Name,
+            calendar.Id,
+            session.ShareToken!,
+            RecipientHasAccount: true);
+
+        try
+        {
+            _taskQueue.Queue(async ct =>
+            {
+                using var scope = _serviceProvider.CreateScope();
+                var emailService = scope.ServiceProvider.GetRequiredService<ICalendarShareEmailService>();
+                await emailService.SendInvitationAsync(payload, ct);
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to queue calendar invite email for calendar {CalendarId}.", calendar.Id);
+        }
     }
 
     private DateTimeZone ResolveViewerZone()
