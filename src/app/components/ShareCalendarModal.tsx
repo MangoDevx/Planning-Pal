@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Loader2, Lock, Mail, Shield, Trash2, UserRound, X } from "lucide-react";
 import type { CalendarPermissionLevel, CalendarShareDto } from "@/lib/api/calendars";
 import { CALENDAR_PERMISSION } from "@/lib/types/calendar";
@@ -36,8 +36,16 @@ export default function ShareCalendarModal({
   const [email, setEmail] = useState("");
   const [permission, setPermission] = useState<CalendarPermissionLevel>(CALENDAR_PERMISSION.Viewer);
   const [formError, setFormError] = useState<string>();
+  const [inviteSuccess, setInviteSuccess] = useState<string>();
   const [inviteBusy, setInviteBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setFormError(undefined);
+      setInviteSuccess(undefined);
+    }
+  }, [open]);
 
   const handleInvite = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -48,9 +56,11 @@ export default function ShareCalendarModal({
     try {
       setInviteBusy(true);
       setFormError(undefined);
+      setInviteSuccess(undefined);
       await onInvite(email.trim(), permission);
       setEmail("");
       setPermission(CALENDAR_PERMISSION.Viewer);
+      setInviteSuccess(`Invitation email sent to ${email.trim()}.`);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -154,6 +164,9 @@ export default function ShareCalendarModal({
             <p className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs text-rose-200/90">
               {formError ?? errorMessage}
             </p>
+          )}
+          {inviteSuccess && (
+            <p className="text-[11px] font-medium text-emerald-300">{inviteSuccess}</p>
           )}
         </form>
 
