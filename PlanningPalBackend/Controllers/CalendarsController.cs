@@ -907,30 +907,62 @@ public sealed class CalendarsController(
             .AsNoTracking()
             .SingleOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail, cancellationToken);
 
+        DbCalendarModels.CalendarSession? existingSession;
+
         if (targetUser is null)
         {
-            return NotFound("User with that email is not registered.");
+            var activeEmailSession = await db.CalendarSessions
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    s => s.CalendarId == calendar.Id
+                        && (!s.UserId.HasValue || s.UserId.Value == Guid.Empty)
+                        && s.EmailNormalized == normalizedEmail
+                        && s.RevokedAt == null,
+                    cancellationToken);
+
+            if (activeEmailSession is not null)
+            {
+                return Conflict("User already has access to this calendar.");
+            }
+
+            existingSession = await db.CalendarSessions
+                .SingleOrDefaultAsync(
+                    s => s.CalendarId == calendar.Id
+                        && (!s.UserId.HasValue || s.UserId.Value == Guid.Empty)
+                        && s.EmailNormalized == normalizedEmail
+                        && s.RevokedAt != null,
+                    cancellationToken);
         }
-
-        if (targetUser.Id == owner.Id)
+        else
         {
-            return BadRequest("Calendar owners already have access.");
-        }
+            if (targetUser.Id == owner.Id)
+            {
+                return BadRequest("Calendar owners already have access.");
+            }
 
-        var activeSession = await db.CalendarSessions
-            .AsNoTracking()
-            .SingleOrDefaultAsync(s => s.CalendarId == calendar.Id && s.UserId == targetUser.Id && s.RevokedAt == null, cancellationToken);
+            var activeSession = await db.CalendarSessions
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    s => s.CalendarId == calendar.Id
+                        && s.UserId == targetUser.Id
+                        && s.RevokedAt == null,
+                    cancellationToken);
 
-        if (activeSession is not null)
-        {
-            return Conflict("User already has access to this calendar.");
+            if (activeSession is not null)
+            {
+                return Conflict("User already has access to this calendar.");
+            }
+
+            existingSession = await db.CalendarSessions
+                .SingleOrDefaultAsync(
+                    s => s.CalendarId == calendar.Id
+                        && s.UserId == targetUser.Id
+                        && s.RevokedAt != null,
+                    cancellationToken);
         }
 
         var now = DateTimeOffset.UtcNow;
         var shareToken = Guid.NewGuid().ToString("N");
-
-        var existingSession = await db.CalendarSessions
-            .SingleOrDefaultAsync(s => s.CalendarId == calendar.Id && s.UserId == targetUser.Id && s.RevokedAt != null, cancellationToken);
 
         DbCalendarModels.CalendarSession session;
 
@@ -945,6 +977,18 @@ public sealed class CalendarsController(
             session.LastSeenAt = null;
             session.ShareToken = shareToken;
             session.ShareTokenExpiresAt = now.Add(ShareTokenLifetime);
+            session.UserId = targetUser?.Id;
+
+            if (targetUser is null)
+            {
+                session.Email = trimmedEmail;
+                session.EmailNormalized = normalizedEmail;
+            }
+            else
+            {
+                session.Email = targetUser.Email ?? trimmedEmail;
+                session.EmailNormalized = targetUser.Email?.Trim().ToLowerInvariant() ?? normalizedEmail;
+            }
         }
         else
         {
@@ -952,13 +996,15 @@ public sealed class CalendarsController(
             {
                 Id = Guid.NewGuid(),
                 CalendarId = calendar.Id,
-                UserId = targetUser.Id,
+                UserId = targetUser?.Id,
                 CreatedAt = now,
                 CreatedByUserId = owner.Id,
                 Permission = request.Permission,
                 LastSeenAt = null,
                 ShareToken = shareToken,
                 ShareTokenExpiresAt = now.Add(ShareTokenLifetime),
+                Email = targetUser?.Email ?? trimmedEmail,
+                EmailNormalized = targetUser?.Email?.Trim().ToLowerInvariant() ?? normalizedEmail,
             };
 
             db.CalendarSessions.Add(session);
@@ -1159,7 +1205,22 @@ public sealed class CalendarsController(
 
         if (session.UserId != user.Id)
         {
-            return Forbid();
+            if (!session.UserId.HasValue || session.UserId.Value == Guid.Empty)
+            {
+                session.UserId = user.Id;
+                session.User = user;
+
+                if (!string.IsNullOrWhiteSpace(user.Email))
+                {
+                    var normalizedUserEmail = user.Email.Trim().ToLowerInvariant();
+                    session.Email ??= user.Email;
+                    session.EmailNormalized = normalizedUserEmail;
+                }
+            }
+            else
+            {
+                return Forbid();
+            }
         }
 
         var now = DateTimeOffset.UtcNow;
