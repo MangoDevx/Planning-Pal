@@ -152,6 +152,14 @@ namespace PlanningPalBackend.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailNormalized")
+                        .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("TEXT");
 
@@ -171,7 +179,7 @@ namespace PlanningPalBackend.Migrations
                     b.Property<DateTimeOffset?>("ShareTokenExpiresAt")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -186,9 +194,13 @@ namespace PlanningPalBackend.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("CalendarId", "EmailNormalized")
+                        .IsUnique()
+                        .HasFilter("UserId IS NULL AND EmailNormalized IS NOT NULL AND RevokedAt IS NULL");
+
                     b.HasIndex("CalendarId", "UserId")
                         .IsUnique()
-                        .HasFilter("RevokedAt IS NULL");
+                        .HasFilter("UserId IS NOT NULL AND RevokedAt IS NULL");
 
                     b.ToTable("CalendarSessions");
                 });
@@ -477,8 +489,7 @@ namespace PlanningPalBackend.Migrations
                     b.HasOne("PlanningPalBackend.Models.DbAuthModels+User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Calendar");
 
