@@ -42,38 +42,27 @@ public sealed class CalendarsController(
     public async Task<ActionResult<ClientDtos.CalendarListDto>> GetUserCalendarList(CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await db.Users
             .AsNoTracking()
             .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (user is null)
-        {
-            return Unauthorized();
-        }
+        if (user is null) return Unauthorized();
 
         var viewerZone = ResolveViewerZone();
 
         var ownedCalendars = await db.Calendars
             .AsNoTracking()
             .Where(c => c.UserId == user.Id)
-            .Select(c => new
-            {
-                Calendar = c,
-                TaskCount = c.Tasks.Count
-            })
+            .Select(c => new { Calendar = c, TaskCount = c.Tasks.Count })
             .ToListAsync(cancellationToken);
 
         var sharedCalendars = await db.CalendarSessions
             .AsNoTracking()
             .Include(s => s.Calendar)
-                .ThenInclude(c => c!.Tasks)
+            .ThenInclude(c => c!.Tasks)
             .Where(s => s.UserId == user.Id && s.RevokedAt == null)
             .ToListAsync(cancellationToken);
 
@@ -81,36 +70,17 @@ public sealed class CalendarsController(
         foreach (var entry in ownedCalendars)
         {
             userIds.Add(entry.Calendar.UserId);
-            if (entry.Calendar.LastUpdatedBy.HasValue)
-            {
-                userIds.Add(entry.Calendar.LastUpdatedBy.Value);
-            }
+            if (entry.Calendar.LastUpdatedBy.HasValue) userIds.Add(entry.Calendar.LastUpdatedBy.Value);
         }
 
         foreach (var session in sharedCalendars)
         {
-            if (session.Calendar is null)
-            {
-                continue;
-            }
-
+            if (session.Calendar is null) continue;
             userIds.Add(session.Calendar.UserId);
-            if (session.Calendar.LastUpdatedBy.HasValue)
-            {
-                userIds.Add(session.Calendar.LastUpdatedBy.Value);
-            }
-            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty)
-            {
-                userIds.Add(session.UserId.Value);
-            }
-            if (session.CreatedByUserId != Guid.Empty)
-            {
-                userIds.Add(session.CreatedByUserId);
-            }
-            if (session.RevokedByUserId.HasValue)
-            {
-                userIds.Add(session.RevokedByUserId.Value);
-            }
+            if (session.Calendar.LastUpdatedBy.HasValue) userIds.Add(session.Calendar.LastUpdatedBy.Value);
+            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty) userIds.Add(session.UserId.Value);
+            if (session.CreatedByUserId != Guid.Empty) userIds.Add(session.CreatedByUserId);
+            if (session.RevokedByUserId.HasValue) userIds.Add(session.RevokedByUserId.Value);
         }
 
         var userLookup = await db.Users
@@ -120,25 +90,17 @@ public sealed class CalendarsController(
 
         var ownedDtos = ownedCalendars
             .Select(c => ClientDtos.ToCalendarDto(
-                c.Calendar,
-                c.TaskCount,
-                includeTasks: false,
-                viewerZone: viewerZone,
-                viewerUserId: user.Id,
-                activeSession: null,
-                userLookup: userLookup))
+                c.Calendar, c.TaskCount, includeTasks: false,
+                tasksOverride: null, viewerZone: viewerZone,
+                viewerUserId: user.Id, activeSession: null, userLookup: userLookup))
             .ToArray();
 
         var sharedDtos = sharedCalendars
             .Where(s => s.Calendar is not null)
             .Select(s => ClientDtos.ToCalendarDto(
-                s.Calendar!,
-                s.Calendar!.Tasks.Count,
-                includeTasks: false,
-                viewerZone: viewerZone,
-                viewerUserId: user.Id,
-                activeSession: s,
-                userLookup: userLookup))
+                s.Calendar!, s.Calendar!.Tasks.Count, includeTasks: false,
+                tasksOverride: null, viewerZone: viewerZone,
+                viewerUserId: user.Id, activeSession: s, userLookup: userLookup))
             .ToArray();
 
         var payload = new ClientDtos.CalendarListDto(
@@ -157,21 +119,14 @@ public sealed class CalendarsController(
     public async Task<ActionResult<ClientDtos.CalendarDto>> GetUserCalendarById(Guid id, CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await db.Users
             .AsNoTracking()
             .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (user is null)
-        {
-            return Unauthorized();
-        }
+        if (user is null) return Unauthorized();
 
         var viewerZone = ResolveViewerZone();
 
@@ -187,15 +142,12 @@ public sealed class CalendarsController(
             session = await db.CalendarSessions
                 .AsNoTracking()
                 .Include(s => s.Calendar)
-                    .ThenInclude(c => c!.Tasks)
+                .ThenInclude(c => c!.Tasks)
                 .SingleOrDefaultAsync(
                     s => s.CalendarId == id && s.UserId == user.Id && s.RevokedAt == null,
                     cancellationToken);
 
-            if (session?.Calendar is null)
-            {
-                return NotFound();
-            }
+            if (session?.Calendar is null) return NotFound();
 
             calendar = session.Calendar;
         }
@@ -211,30 +163,14 @@ public sealed class CalendarsController(
         }
 
         var userIds = new HashSet<Guid> { user.Id, calendar.UserId };
-        if (calendar.LastUpdatedBy.HasValue)
-        {
-            userIds.Add(calendar.LastUpdatedBy.Value);
-        }
-
-        foreach (var task in calendar.Tasks)
-        {
-            if (task.LastUpdatedBy.HasValue)
-            {
-                userIds.Add(task.LastUpdatedBy.Value);
-            }
-        }
+        if (calendar.LastUpdatedBy.HasValue) userIds.Add(calendar.LastUpdatedBy.Value);
+        foreach (var task in calendar.Tasks) if (task.LastUpdatedBy.HasValue) userIds.Add(task.LastUpdatedBy.Value);
 
         if (session is not null)
         {
-            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty)
-            {
-                userIds.Add(session.UserId.Value);
-            }
+            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty) userIds.Add(session.UserId.Value);
             userIds.Add(session.CreatedByUserId);
-            if (session.RevokedByUserId.HasValue)
-            {
-                userIds.Add(session.RevokedByUserId.Value);
-            }
+            if (session.RevokedByUserId.HasValue) userIds.Add(session.RevokedByUserId.Value);
         }
 
         var userLookup = await db.Users
@@ -243,13 +179,10 @@ public sealed class CalendarsController(
             .ToDictionaryAsync(u => u.Id, cancellationToken);
 
         var dto = ClientDtos.ToCalendarDto(
-            calendar,
-            calendar.Tasks.Count,
-            includeTasks: true,
-            viewerZone: viewerZone,
-            viewerUserId: user.Id,
-            activeSession: session,
-            userLookup: userLookup);
+            calendar, calendar.Tasks.Count, includeTasks: true,
+            tasksOverride: null, viewerZone: viewerZone,
+            viewerUserId: user.Id, activeSession: session, userLookup: userLookup);
+
         return Ok(dto);
     }
 
@@ -257,21 +190,14 @@ public sealed class CalendarsController(
     public async Task<ActionResult<ClientDtos.CalendarDto>> GetUserPriorityCalendar(CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await db.Users
             .AsNoTracking()
             .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (user is null)
-        {
-            return Unauthorized();
-        }
+        if (user is null) return Unauthorized();
 
         var viewerZone = ResolveViewerZone();
 
@@ -287,7 +213,7 @@ public sealed class CalendarsController(
             var priorityCandidates = await db.CalendarSessions
                 .AsNoTracking()
                 .Include(s => s.Calendar)
-                    .ThenInclude(c => c!.Tasks)
+                .ThenInclude(c => c!.Tasks)
                 .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.Calendar != null && s.Calendar.IsPriority)
                 .ToListAsync(cancellationToken);
 
@@ -296,10 +222,7 @@ public sealed class CalendarsController(
                 .OrderByDescending(s => s.Calendar!.UpdatedAt)
                 .FirstOrDefault();
 
-            if (session?.Calendar is null)
-            {
-                return NotFound();
-            }
+            if (session?.Calendar is null) return NotFound();
 
             calendar = session.Calendar;
         }
@@ -315,30 +238,14 @@ public sealed class CalendarsController(
         }
 
         var userIds = new HashSet<Guid> { user.Id, calendar.UserId };
-        if (calendar.LastUpdatedBy.HasValue)
-        {
-            userIds.Add(calendar.LastUpdatedBy.Value);
-        }
-
-        foreach (var task in calendar.Tasks)
-        {
-            if (task.LastUpdatedBy.HasValue)
-            {
-                userIds.Add(task.LastUpdatedBy.Value);
-            }
-        }
+        if (calendar.LastUpdatedBy.HasValue) userIds.Add(calendar.LastUpdatedBy.Value);
+        foreach (var task in calendar.Tasks) if (task.LastUpdatedBy.HasValue) userIds.Add(task.LastUpdatedBy.Value);
 
         if (session is not null)
         {
-            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty)
-            {
-                userIds.Add(session.UserId.Value);
-            }
+            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty) userIds.Add(session.UserId.Value);
             userIds.Add(session.CreatedByUserId);
-            if (session.RevokedByUserId.HasValue)
-            {
-                userIds.Add(session.RevokedByUserId.Value);
-            }
+            if (session.RevokedByUserId.HasValue) userIds.Add(session.RevokedByUserId.Value);
         }
 
         var userLookup = await db.Users
@@ -347,45 +254,30 @@ public sealed class CalendarsController(
             .ToDictionaryAsync(u => u.Id, cancellationToken);
 
         var dto = ClientDtos.ToCalendarDto(
-            calendar,
-            calendar.Tasks.Count,
-            includeTasks: true,
-            viewerZone: viewerZone,
-            viewerUserId: user.Id,
-            activeSession: session,
-            userLookup: userLookup);
+            calendar, calendar.Tasks.Count, includeTasks: true,
+            tasksOverride: null, viewerZone: viewerZone,
+            viewerUserId: user.Id, activeSession: session, userLookup: userLookup);
+
         return Ok(dto);
     }
 
     [HttpPost]
-    public async Task<ActionResult<ClientDtos.CalendarDto>> CreateCalendar([FromBody] ClientDtos.CreateCalendarRequest request, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<ClientDtos.CalendarDto>> CreateCalendar([FromBody] ClientDtos.CreateCalendarRequest request,
+        CancellationToken cancellationToken = default)
     {
-        if (request is null)
-        {
-            return BadRequest("Calendar payload is required.");
-        }
+        if (request is null) return BadRequest("Calendar payload is required.");
 
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-        if (user is null)
-        {
-            return Unauthorized();
-        }
+        if (user is null) return Unauthorized();
 
         var colors = await db.Colors
             .AsNoTracking()
             .ToDictionaryAsync(c => c.Slug, c => c, StringComparer.OrdinalIgnoreCase, cancellationToken);
-
-        if (colors.Count == 0)
-        {
-            return StatusCode(StatusCodes.Status500InternalServerError, "No colors configured.");
-        }
+        if (colors.Count == 0) return StatusCode(StatusCodes.Status500InternalServerError, "No colors configured.");
 
         var defaultColorSlug = colors.Values.FirstOrDefault(c => c.IsDefault)?.Slug ?? colors.Values.First().Slug;
 
@@ -411,14 +303,8 @@ public sealed class CalendarsController(
             {
                 isOwner = false;
                 activeSession = await db.CalendarSessions
-                    .SingleOrDefaultAsync(
-                        s => s.CalendarId == calendar.Id && s.UserId == user.Id && s.RevokedAt == null,
-                        cancellationToken);
-
-                if (activeSession is null || activeSession.Permission != DbCalendarModels.CalendarPermissionLevel.Editor)
-                {
-                    return Forbid();
-                }
+                    .SingleOrDefaultAsync(s => s.CalendarId == calendar.Id && s.UserId == user.Id && s.RevokedAt == null, cancellationToken);
+                if (activeSession is null || activeSession.Permission != DbCalendarModels.CalendarPermissionLevel.Editor) return Forbid();
             }
         }
 
@@ -426,6 +312,7 @@ public sealed class CalendarsController(
         var nowInstant = _clock.GetCurrentInstant();
         var now = new DateTimeOffset(nowInstant.ToDateTimeUtc(), TimeSpan.Zero);
         var isNew = calendar is null;
+
         if (calendar is null)
         {
             calendar = new DbCalendarModels.Calendar
@@ -443,17 +330,12 @@ public sealed class CalendarsController(
 
         calendar.Name = string.IsNullOrWhiteSpace(request.Name) ? "Untitled calendar" : request.Name.Trim();
         var requestedPriority = request.IsPriority ?? calendar.IsPriority;
-        if (isOwner)
-        {
-            calendar.IsPriority = requestedPriority;
-        }
+        if (isOwner) calendar.IsPriority = requestedPriority;
+
         calendar.UpdatedAt = now;
         calendar.LastUpdatedBy = user.Id;
         calendar.LastUpdatedByTimeZone = uploaderZone.Id;
-        if (string.IsNullOrWhiteSpace(calendar.CreatedByTimeZone))
-        {
-            calendar.CreatedByTimeZone = uploaderZone.Id;
-        }
+        if (string.IsNullOrWhiteSpace(calendar.CreatedByTimeZone)) calendar.CreatedByTimeZone = uploaderZone.Id;
 
         var calendarOwnerId = calendar.UserId;
 
@@ -463,10 +345,7 @@ public sealed class CalendarsController(
             .Where(l => labelIds.Contains(l.Id) && l.UserId == calendarOwnerId)
             .ToDictionaryAsync(l => l.Id, l => l, cancellationToken);
 
-        var existingTasks = isNew
-            ? new Dictionary<Guid, DbCalendarModels.CalendarTask>()
-            : calendar.Tasks.ToDictionary(t => t.Id);
-
+        var existingTasks = isNew ? new Dictionary<Guid, DbCalendarModels.CalendarTask>() : calendar.Tasks.ToDictionary(t => t.Id);
         var tasksToDeleteExplicit = new List<DbCalendarModels.CalendarTask>();
 
         foreach (var reqTask in request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
@@ -477,10 +356,7 @@ public sealed class CalendarsController(
             DbCalendarModels.CalendarTask? task = null;
             var isExisting = existingTasks.TryGetValue(taskId, out var existingTask);
 
-            if (status is not ("created" or "updated" or "deleted" or "unchanged"))
-            {
-                status = isExisting ? "updated" : "created";
-            }
+            if (status is not ("created" or "updated" or "deleted" or "unchanged")) status = isExisting ? "updated" : "created";
 
             if (status == "deleted")
             {
@@ -500,11 +376,7 @@ public sealed class CalendarsController(
 
             if (!isExisting || existingTask is null)
             {
-                task = new DbCalendarModels.CalendarTask
-                {
-                    Id = taskId,
-                    CalendarId = calendar.Id,
-                };
+                task = new DbCalendarModels.CalendarTask { Id = taskId, CalendarId = calendar.Id };
                 db.CalendarTasks.Add(task);
             }
             else
@@ -517,25 +389,12 @@ public sealed class CalendarsController(
             var labelId = reqTask.LabelId;
             var taskZone = ResolveUploaderZone(reqTask.TimeZone);
             DbLabelModels.Label? label = null;
-
-            if (labelId.HasValue)
-            {
-                labels.TryGetValue(labelId.Value, out label);
-            }
+            if (labelId.HasValue) labels.TryGetValue(labelId.Value, out label);
 
             string colorSlug;
-            if (label is not null && label.Color is not null)
-            {
-                colorSlug = label.Color.Slug;
-            }
-            else if (!string.IsNullOrWhiteSpace(reqTask.Color) && colors.TryGetValue(reqTask.Color, out var manualColor))
-            {
-                colorSlug = manualColor.Slug;
-            }
-            else
-            {
-                colorSlug = defaultColorSlug;
-            }
+            if (label is not null && label.Color is not null) colorSlug = label.Color.Slug;
+            else if (!string.IsNullOrWhiteSpace(reqTask.Color) && colors.TryGetValue(reqTask.Color, out var manualColor)) colorSlug = manualColor.Slug;
+            else colorSlug = defaultColorSlug;
 
             var normalizedTime = reqTask.Time.ToUniversalTime();
             var normalizedOffset = NormalizeOffset(reqTask.Offset, normalizedTime, taskZone);
@@ -552,61 +411,20 @@ public sealed class CalendarsController(
 
             var changed = !isExisting;
 
-            if (!string.Equals(previousName, name, StringComparison.Ordinal))
-            {
-                task.Name = name;
-                changed = true;
-            }
-
-            if (task.Time != normalizedTime)
-            {
-                task.Time = normalizedTime;
-                changed = true;
-            }
-
-            if (!string.Equals(previousOffset, normalizedOffset, StringComparison.Ordinal))
-            {
-                task.Offset = normalizedOffset;
-                changed = true;
-            }
-
-            if (!string.Equals(previousSourceTimeZone, taskZone.Id, StringComparison.Ordinal))
-            {
-                task.SourceTimeZone = taskZone.Id;
-                changed = true;
-            }
+            if (!string.Equals(previousName, name, StringComparison.Ordinal)) { task.Name = name; changed = true; }
+            if (task.Time != normalizedTime) { task.Time = normalizedTime; changed = true; }
+            if (!string.Equals(previousOffset, normalizedOffset, StringComparison.Ordinal)) { task.Offset = normalizedOffset; changed = true; }
+            if (!string.Equals(previousSourceTimeZone, taskZone.Id, StringComparison.Ordinal)) { task.SourceTimeZone = taskZone.Id; changed = true; }
 
             var newLabelId = label?.Id;
-            if (previousLabelId != newLabelId)
-            {
-                task.LabelId = newLabelId;
-                changed = true;
-            }
+            if (previousLabelId != newLabelId) { task.LabelId = newLabelId; changed = true; }
 
             var newLabelName = label?.Name ?? (reqTask.LabelId.HasValue ? previousLabelName : null);
-            if (!string.Equals(previousLabelName, newLabelName, StringComparison.Ordinal))
-            {
-                task.LabelName = newLabelName;
-                changed = true;
-            }
+            if (!string.Equals(previousLabelName, newLabelName, StringComparison.Ordinal)) { task.LabelName = newLabelName; changed = true; }
 
-            if (!string.Equals(previousColor, colorSlug, StringComparison.Ordinal))
-            {
-                task.Color = colorSlug;
-                changed = true;
-            }
-
-            if (previousOptional != reqTask.Optional)
-            {
-                task.Optional = reqTask.Optional;
-                changed = true;
-            }
-
-            if (previousWeight != reqTask.Weight)
-            {
-                task.Weight = reqTask.Weight;
-                changed = true;
-            }
+            if (!string.Equals(previousColor, colorSlug, StringComparison.Ordinal)) { task.Color = colorSlug; changed = true; }
+            if (previousOptional != reqTask.Optional) { task.Optional = reqTask.Optional; changed = true; }
+            if (previousWeight != reqTask.Weight) { task.Weight = reqTask.Weight; changed = true; }
 
             if (changed)
             {
@@ -616,15 +434,8 @@ public sealed class CalendarsController(
             }
         }
 
-        if (tasksToDeleteExplicit.Count > 0)
-        {
-            db.CalendarTasks.RemoveRange(tasksToDeleteExplicit);
-        }
-
-        if (existingTasks.Count > 0)
-        {
-            db.CalendarTasks.RemoveRange(existingTasks.Values);
-        }
+        if (tasksToDeleteExplicit.Count > 0) db.CalendarTasks.RemoveRange(tasksToDeleteExplicit);
+        if (existingTasks.Count > 0) db.CalendarTasks.RemoveRange(existingTasks.Values);
 
         if (isOwner && calendar.IsPriority)
         {
@@ -645,17 +456,8 @@ public sealed class CalendarsController(
 
         var viewerZone = ResolveViewerZone();
         var calendarUserIds = new HashSet<Guid> { user.Id, persistedCalendar.UserId };
-        if (persistedCalendar.LastUpdatedBy.HasValue)
-        {
-            calendarUserIds.Add(persistedCalendar.LastUpdatedBy.Value);
-        }
-        foreach (var task in persistedCalendar.Tasks)
-        {
-            if (task.LastUpdatedBy.HasValue)
-            {
-                calendarUserIds.Add(task.LastUpdatedBy.Value);
-            }
-        }
+        if (persistedCalendar.LastUpdatedBy.HasValue) calendarUserIds.Add(persistedCalendar.LastUpdatedBy.Value);
+        foreach (var task in persistedCalendar.Tasks) if (task.LastUpdatedBy.HasValue) calendarUserIds.Add(task.LastUpdatedBy.Value);
 
         var userLookup = await db.Users
             .AsNoTracking()
@@ -663,42 +465,23 @@ public sealed class CalendarsController(
             .ToDictionaryAsync(u => u.Id, cancellationToken);
 
         var dto = ClientDtos.ToCalendarDto(
-            persistedCalendar,
-            persistedCalendar.Tasks.Count,
-            includeTasks: true,
-            viewerZone: viewerZone,
-            viewerUserId: user.Id,
-            activeSession: isOwner ? null : activeSession,
-            userLookup: userLookup);
+            persistedCalendar, persistedCalendar.Tasks.Count, includeTasks: true,
+            tasksOverride: null, viewerZone: viewerZone,
+            viewerUserId: user.Id, activeSession: isOwner ? null : activeSession, userLookup: userLookup);
 
-        var broadcastName = !string.IsNullOrWhiteSpace(user.Name)
-            ? user.Name
-            : (!string.IsNullOrWhiteSpace(user.Email) ? user.Email : "Planner");
+        var broadcastName = !string.IsNullOrWhiteSpace(user.Name) ? user.Name : (!string.IsNullOrWhiteSpace(user.Email) ? user.Email : "Planner");
 
         try
         {
-            var notification = new CalendarUpdateNotification(
-                dto.Id,
-                user.Id,
-                broadcastName,
-                now,
-                dto);
-
-            await _calendarHub
-                .Clients
-                .Group(CalendarHub.GetGroupName(dto.Id))
-                .CalendarUpdated(notification);
+            var notification = new CalendarUpdateNotification(dto.Id, user.Id, broadcastName, now, dto);
+            await _calendarHub.Clients.Group(CalendarHub.GetGroupName(dto.Id)).CalendarUpdated(notification);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to broadcast update for calendar {CalendarId}", dto.Id);
         }
 
-        if (isNew)
-        {
-            return Created($"/api/calendars/{dto.Id}", dto);
-        }
-
+        if (isNew) return Created($"/api/calendars/{dto.Id}", dto);
         return Ok(dto);
     }
 
@@ -706,25 +489,14 @@ public sealed class CalendarsController(
     public async Task<IActionResult> DeleteCalendar(Guid id, CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-        if (user is null)
-        {
-            return Unauthorized();
-        }
+        if (user is null) return Unauthorized();
 
-        var calendar = await db.Calendars
-            .SingleOrDefaultAsync(c => c.Id == id && c.UserId == user.Id, cancellationToken);
-
-        if (calendar is null)
-        {
-            return NotFound();
-        }
+        var calendar = await db.Calendars.SingleOrDefaultAsync(c => c.Id == id && c.UserId == user.Id, cancellationToken);
+        if (calendar is null) return NotFound();
 
         var nowInstant = _clock.GetCurrentInstant();
         var now = new DateTimeOffset(nowInstant.ToDateTimeUtc(), TimeSpan.Zero);
@@ -743,38 +515,25 @@ public sealed class CalendarsController(
     }
 
     [HttpPost("priority")]
-    public async Task<ActionResult<ClientDtos.CalendarDto>> SetPriority([FromBody] ClientDtos.SetPriorityRequest request, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<ClientDtos.CalendarDto>> SetPriority([FromBody] ClientDtos.SetPriorityRequest request,
+        CancellationToken cancellationToken = default)
     {
-        if (request is null || request.CalendarId == Guid.Empty)
-        {
-            return BadRequest("Calendar id is required.");
-        }
+        if (request is null || request.CalendarId == Guid.Empty) return BadRequest("Calendar id is required.");
 
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await db.Users
             .AsNoTracking()
             .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (user is null)
-        {
-            return Unauthorized();
-        }
+        if (user is null) return Unauthorized();
 
         var calendar = await db.Calendars
             .Include(c => c.Tasks)
             .SingleOrDefaultAsync(c => c.Id == request.CalendarId && c.UserId == user.Id, cancellationToken);
-
-        if (calendar is null)
-        {
-            return NotFound();
-        }
+        if (calendar is null) return NotFound();
 
         var uploaderZone = ResolveUploaderZone(null).Id;
         var nowInstant = _clock.GetCurrentInstant();
@@ -800,17 +559,8 @@ public sealed class CalendarsController(
 
         var viewerZone = ResolveViewerZone();
         var userIdsForPriority = new HashSet<Guid> { user.Id, calendar.UserId };
-        if (calendar.LastUpdatedBy.HasValue)
-        {
-            userIdsForPriority.Add(calendar.LastUpdatedBy.Value);
-        }
-        foreach (var task in calendar.Tasks)
-        {
-            if (task.LastUpdatedBy.HasValue)
-            {
-                userIdsForPriority.Add(task.LastUpdatedBy.Value);
-            }
-        }
+        if (calendar.LastUpdatedBy.HasValue) userIdsForPriority.Add(calendar.LastUpdatedBy.Value);
+        foreach (var task in calendar.Tasks) if (task.LastUpdatedBy.HasValue) userIdsForPriority.Add(task.LastUpdatedBy.Value);
 
         var userLookup = await db.Users
             .AsNoTracking()
@@ -818,44 +568,31 @@ public sealed class CalendarsController(
             .ToDictionaryAsync(u => u.Id, cancellationToken);
 
         var dto = ClientDtos.ToCalendarDto(
-            calendar,
-            calendar.Tasks.Count,
-            includeTasks: true,
-            viewerZone: viewerZone,
-            viewerUserId: user.Id,
-            userLookup: userLookup);
+            calendar, calendar.Tasks.Count, includeTasks: true,
+            tasksOverride: null, viewerZone: viewerZone,
+            viewerUserId: user.Id, activeSession: null, userLookup: userLookup);
+
         return Ok(dto);
     }
 
     [HttpGet("{id:guid}/shares")]
-    public async Task<ActionResult<IReadOnlyCollection<ClientDtos.CalendarShareDto>>> GetCalendarShares(Guid id, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<IReadOnlyCollection<ClientDtos.CalendarShareDto>>> GetCalendarShares(Guid id,
+        CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var owner = await db.Users
-            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (owner is null)
-        {
-            return Unauthorized();
-        }
+        var owner = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (owner is null) return Unauthorized();
 
         var calendar = await db.Calendars
             .AsNoTracking()
             .Include(c => c.Sessions.Where(s => s.RevokedAt == null))
-                .ThenInclude(s => s.User)
+            .ThenInclude(s => s.User)
             .SingleOrDefaultAsync(c => c.Id == id && c.UserId == owner.Id, cancellationToken);
-
-        if (calendar is null)
-        {
-            return NotFound();
-        }
+        if (calendar is null) return NotFound();
 
         var shares = calendar.Sessions
             .Where(s => s.RevokedAt == null && s.User is not null)
@@ -864,217 +601,146 @@ public sealed class CalendarsController(
             .ToList();
 
         shares.Insert(0, ClientDtos.ToOwnerShareDto(calendar, owner));
-
         return Ok(shares);
     }
 
     [HttpPost("{id:guid}/shares")]
-    public async Task<ActionResult<ClientDtos.CalendarShareDto>> CreateCalendarShare(Guid id, [FromBody] ClientDtos.CreateCalendarShareRequest request, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<ClientDtos.CalendarShareDto>> CreateCalendarShare(
+        Guid id,
+        [FromBody] ClientDtos.CreateCalendarShareRequest request,
+        CancellationToken ct = default)
     {
-        if (request is null || string.IsNullOrWhiteSpace(request.Email))
-        {
-            return BadRequest("Email is required.");
-        }
+        if (request is null || string.IsNullOrWhiteSpace(request.Email)) return BadRequest("Email is required.");
 
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         var trimmedEmail = request.Email.Trim();
         var normalizedEmail = trimmedEmail.ToLowerInvariant();
 
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
 
-        var owner = await db.Users
-            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        var owner = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, ct);
+        if (owner is null) return Unauthorized();
 
-        if (owner is null)
-        {
-            return Unauthorized();
-        }
+        var calendar = await db.Calendars.SingleOrDefaultAsync(c => c.Id == id && c.UserId == owner.Id, ct);
+        if (calendar is null) return NotFound();
 
-        var calendar = await db.Calendars
-            .SingleOrDefaultAsync(c => c.Id == id && c.UserId == owner.Id, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(owner.Email) &&
+            string.Equals(owner.Email.Trim(), normalizedEmail, StringComparison.OrdinalIgnoreCase))
+            return BadRequest("Calendar owners already have access.");
 
-        if (calendar is null)
-        {
-            return NotFound();
-        }
-
-        var targetUser = await db.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail, cancellationToken);
-
-        DbCalendarModels.CalendarSession? existingSession;
-
-        if (targetUser is null)
-        {
-            var activeEmailSession = await db.CalendarSessions
-                .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    s => s.CalendarId == calendar.Id
-                        && (!s.UserId.HasValue || s.UserId.Value == Guid.Empty)
-                        && s.EmailNormalized == normalizedEmail
-                        && s.RevokedAt == null,
-                    cancellationToken);
-
-            if (activeEmailSession is not null)
-            {
-                return Conflict("User already has access to this calendar.");
-            }
-
-            existingSession = await db.CalendarSessions
-                .SingleOrDefaultAsync(
-                    s => s.CalendarId == calendar.Id
-                        && (!s.UserId.HasValue || s.UserId.Value == Guid.Empty)
-                        && s.EmailNormalized == normalizedEmail
-                        && s.RevokedAt != null,
-                    cancellationToken);
-        }
-        else
-        {
-            if (targetUser.Id == owner.Id)
-            {
-                return BadRequest("Calendar owners already have access.");
-            }
-
-            var activeSession = await db.CalendarSessions
-                .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    s => s.CalendarId == calendar.Id
-                        && s.UserId == targetUser.Id
-                        && s.RevokedAt == null,
-                    cancellationToken);
-
-            if (activeSession is not null)
-            {
-                return Conflict("User already has access to this calendar.");
-            }
-
-            existingSession = await db.CalendarSessions
-                .SingleOrDefaultAsync(
-                    s => s.CalendarId == calendar.Id
-                        && s.UserId == targetUser.Id
-                        && s.RevokedAt != null,
-                    cancellationToken);
-        }
+        var targetUser = await db.Users.SingleOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail, ct);
 
         var now = DateTimeOffset.UtcNow;
-        var shareToken = Guid.NewGuid().ToString("N");
+        var token = Guid.NewGuid().ToString("N");
 
         DbCalendarModels.CalendarSession session;
 
-        if (existingSession is not null)
+        if (targetUser is null)
         {
-            session = existingSession;
-            session.Permission = request.Permission;
-            session.CreatedAt = now;
-            session.CreatedByUserId = owner.Id;
-            session.RevokedAt = null;
-            session.RevokedByUserId = null;
-            session.LastSeenAt = null;
-            session.ShareToken = shareToken;
-            session.ShareTokenExpiresAt = now.Add(ShareTokenLifetime);
-            session.UserId = targetUser?.Id;
+            var activeInvite = await db.CalendarSessions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s =>
+                    s.CalendarId == calendar.Id &&
+                    (s.UserId == null || s.UserId == Guid.Empty) &&
+                    s.EmailNormalized == normalizedEmail &&
+                    s.RevokedAt == null, ct);
 
-            if (targetUser is null)
-            {
-                session.Email = trimmedEmail;
-                session.EmailNormalized = normalizedEmail;
-            }
-            else
-            {
-                session.Email = targetUser.Email ?? trimmedEmail;
-                session.EmailNormalized = targetUser.Email?.Trim().ToLowerInvariant() ?? normalizedEmail;
-            }
-        }
-        else
-        {
+            if (activeInvite is not null) return Conflict("A pending invite already exists for this calendar.");
+
             session = new DbCalendarModels.CalendarSession
             {
                 Id = Guid.NewGuid(),
                 CalendarId = calendar.Id,
-                UserId = targetUser?.Id,
+                UserId = null,
                 CreatedAt = now,
                 CreatedByUserId = owner.Id,
                 Permission = request.Permission,
                 LastSeenAt = null,
-                ShareToken = shareToken,
+                ShareToken = token,
                 ShareTokenExpiresAt = now.Add(ShareTokenLifetime),
-                Email = targetUser?.Email ?? trimmedEmail,
-                EmailNormalized = targetUser?.Email?.Trim().ToLowerInvariant() ?? normalizedEmail,
+                Email = trimmedEmail,
+                EmailNormalized = normalizedEmail
             };
 
             db.CalendarSessions.Add(session);
+            await db.SaveChangesAsync(ct);
+
+            QueueShareInviteEmail(owner, null, trimmedEmail, calendar, session);
+            var dto = ClientDtos.ToCalendarShareDto(session, null);
+            return CreatedAtAction(nameof(GetCalendarShares), new { id }, dto);
         }
+        else
+        {
+            if (targetUser.Id == owner.Id) return BadRequest("Calendar owners already have access.");
 
-        await db.SaveChangesAsync(cancellationToken);
+            var activeShare = await db.CalendarSessions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s =>
+                    s.CalendarId == calendar.Id &&
+                    s.UserId == targetUser.Id &&
+                    s.RevokedAt == null, ct);
 
-        QueueShareInviteEmail(owner, targetUser, trimmedEmail, calendar, session);
+            if (activeShare is not null) return Conflict("User already has access to this calendar.");
 
-        var dto = ClientDtos.ToCalendarShareDto(session, targetUser);
-        return CreatedAtAction(nameof(GetCalendarShares), new { id }, dto);
+            session = new DbCalendarModels.CalendarSession
+            {
+                Id = Guid.NewGuid(),
+                CalendarId = calendar.Id,
+                UserId = targetUser.Id,
+                CreatedAt = now,
+                CreatedByUserId = owner.Id,
+                Permission = request.Permission,
+                LastSeenAt = null,
+                ShareToken = token,
+                ShareTokenExpiresAt = now.Add(ShareTokenLifetime),
+                Email = targetUser.Email ?? trimmedEmail,
+                EmailNormalized = (targetUser.Email ?? trimmedEmail).Trim().ToLowerInvariant()
+            };
+
+            db.CalendarSessions.Add(session);
+            await db.SaveChangesAsync(ct);
+
+            QueueShareInviteEmail(owner, targetUser, trimmedEmail, calendar, session);
+            var dto = ClientDtos.ToCalendarShareDto(session, targetUser);
+            return CreatedAtAction(nameof(GetCalendarShares), new { id }, dto);
+        }
     }
 
     [HttpPost("{id:guid}/shares/{sessionId:guid}/permission")]
-    public async Task<ActionResult<ClientDtos.CalendarShareDto>> UpdateCalendarSharePermission(Guid id, Guid sessionId, [FromBody] ClientDtos.UpdateCalendarSharePermissionRequest request, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<ClientDtos.CalendarShareDto>> UpdateCalendarSharePermission(Guid id, Guid sessionId,
+        [FromBody] ClientDtos.UpdateCalendarSharePermissionRequest request, CancellationToken cancellationToken = default)
     {
-        if (request is null)
-        {
-            return BadRequest("Permission is required.");
-        }
+        if (request is null) return BadRequest("Permission is required.");
 
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var owner = await db.Users
-            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (owner is null)
-        {
-            return Unauthorized();
-        }
+        var owner = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (owner is null) return Unauthorized();
 
         var calendar = await db.Calendars
             .AsNoTracking()
             .SingleOrDefaultAsync(c => c.Id == id && c.UserId == owner.Id, cancellationToken);
-
-        if (calendar is null)
-        {
-            return NotFound();
-        }
+        if (calendar is null) return NotFound();
 
         var session = await db.CalendarSessions
             .Include(s => s.User)
             .SingleOrDefaultAsync(s => s.Id == sessionId && s.CalendarId == calendar.Id, cancellationToken);
+        if (session is null || session.RevokedAt != null) return NotFound();
 
-        if (session is null || session.RevokedAt != null)
-        {
-            return NotFound();
-        }
-
-        if (session.UserId == owner.Id)
-        {
-            return BadRequest("Cannot change the owner's permissions.");
-        }
+        if (session.UserId == owner.Id) return BadRequest("Cannot change the owner's permissions.");
 
         session.Permission = request.Permission;
         await db.SaveChangesAsync(cancellationToken);
 
         var shareUser = session.User;
-
         if (shareUser is null && session.UserId.HasValue)
         {
-            shareUser = await db.Users
-                .AsNoTracking()
-                .SingleAsync(u => u.Id == session.UserId.Value, cancellationToken);
+            shareUser = await db.Users.AsNoTracking().SingleAsync(u => u.Id == session.UserId.Value, cancellationToken);
         }
 
         return Ok(ClientDtos.ToCalendarShareDto(session, shareUser));
@@ -1084,42 +750,23 @@ public sealed class CalendarsController(
     public async Task<IActionResult> RevokeCalendarShare(Guid id, Guid sessionId, CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var owner = await db.Users
-            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (owner is null)
-        {
-            return Unauthorized();
-        }
+        var owner = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (owner is null) return Unauthorized();
 
         var calendar = await db.Calendars
             .AsNoTracking()
             .SingleOrDefaultAsync(c => c.Id == id && c.UserId == owner.Id, cancellationToken);
-
-        if (calendar is null)
-        {
-            return NotFound();
-        }
+        if (calendar is null) return NotFound();
 
         var session = await db.CalendarSessions
             .SingleOrDefaultAsync(s => s.Id == sessionId && s.CalendarId == calendar.Id, cancellationToken);
+        if (session is null || session.RevokedAt != null) return NotFound();
 
-        if (session is null || session.RevokedAt != null)
-        {
-            return NotFound();
-        }
-
-        if (session.UserId == owner.Id)
-        {
-            return BadRequest("Cannot revoke the owner's access.");
-        }
+        if (session.UserId == owner.Id) return BadRequest("Cannot revoke the owner's access.");
 
         var now = DateTimeOffset.UtcNow;
         session.RevokedAt = now;
@@ -1135,28 +782,16 @@ public sealed class CalendarsController(
     public async Task<IActionResult> LeaveSharedCalendar(Guid id, CancellationToken cancellationToken = default)
     {
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var user = await db.Users
-            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (user is null)
-        {
-            return Unauthorized();
-        }
+        var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (user is null) return Unauthorized();
 
         var session = await db.CalendarSessions
             .SingleOrDefaultAsync(s => s.CalendarId == id && s.UserId == user.Id && s.RevokedAt == null, cancellationToken);
-
-        if (session is null)
-        {
-            return NotFound();
-        }
+        if (session is null) return NotFound();
 
         var now = DateTimeOffset.UtcNow;
         session.RevokedAt = now;
@@ -1169,39 +804,25 @@ public sealed class CalendarsController(
     }
 
     [HttpPost("shares/accept")]
-    public async Task<ActionResult<ClientDtos.CalendarShareDto>> AcceptCalendarShare([FromBody] ClientDtos.AcceptCalendarShareRequest request, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<ClientDtos.CalendarShareDto>> AcceptCalendarShare([FromBody] ClientDtos.AcceptCalendarShareRequest request,
+        CancellationToken cancellationToken = default)
     {
-        if (request is null || string.IsNullOrWhiteSpace(request.Token))
-        {
-            return BadRequest("Token is required.");
-        }
+        if (request is null || string.IsNullOrWhiteSpace(request.Token)) return BadRequest("Token is required.");
 
         var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return Unauthorized();
-        }
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
 
         await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var user = await db.Users
-            .SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
-
-        if (user is null)
-        {
-            return Unauthorized();
-        }
+        var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (user is null) return Unauthorized();
 
         var normalizedToken = request.Token.Trim();
 
         var session = await db.CalendarSessions
             .Include(s => s.User)
             .SingleOrDefaultAsync(s => s.ShareToken == normalizedToken, cancellationToken);
-
-        if (session is null || session.RevokedAt != null)
-        {
-            return NotFound();
-        }
+        if (session is null || session.RevokedAt != null) return NotFound();
 
         if (session.UserId != user.Id)
         {
@@ -1225,10 +846,7 @@ public sealed class CalendarsController(
 
         var now = DateTimeOffset.UtcNow;
 
-        if (session.ShareTokenExpiresAt is not null && session.ShareTokenExpiresAt < now)
-        {
-            return BadRequest("This share link has expired.");
-        }
+        if (session.ShareTokenExpiresAt is not null && session.ShareTokenExpiresAt < now) return BadRequest("This share link has expired.");
 
         session.ShareToken = null;
         session.ShareTokenExpiresAt = null;
@@ -1237,6 +855,70 @@ public sealed class CalendarsController(
         await db.SaveChangesAsync(cancellationToken);
 
         return Ok(ClientDtos.ToCalendarShareDto(session, user));
+    }
+
+    [AllowAnonymous]
+    [HttpGet("shares/accept/link")]
+    public IActionResult BeginAcceptLink([FromQuery] string token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return BadRequest("Token is required.");
+        if (User.Identity?.IsAuthenticated is true) return Redirect(Url.Action(nameof(AfterLoginAccept), new { token })!);
+
+        var props = new Microsoft.AspNetCore.Authentication.AuthenticationProperties
+        {
+            RedirectUri = Url.Action(nameof(AfterLoginAccept), new { token })
+        };
+
+        return Challenge(props, "Google");
+    }
+
+    [Authorize]
+    [HttpGet("shares/accept/after-login")]
+    public async Task<IActionResult> AfterLoginAccept([FromQuery] string token, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return BadRequest("Token is required.");
+
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, ct);
+        if (user is null) return Unauthorized();
+
+        var normalized = token.Trim();
+        var session = await db.CalendarSessions.AsNoTracking().SingleOrDefaultAsync(s => s.ShareToken == normalized, ct);
+        if (session is null || session.RevokedAt != null) return NotFound();
+
+        var now = DateTimeOffset.UtcNow;
+        if (session.ShareTokenExpiresAt is not null && session.ShareTokenExpiresAt < now) return BadRequest("This share link has expired.");
+
+        var userId = user.Id;
+        var email = user.Email;
+        var emailNormalized = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
+
+        if (!session.UserId.HasValue || session.UserId == Guid.Empty || session.UserId != userId)
+        {
+            await db.CalendarSessions
+                .Where(s => s.Id == session.Id)
+                .ExecuteUpdateAsync(updates => updates
+                    .SetProperty(s => s.UserId, userId)
+                    .SetProperty(s => s.Email, s => s.Email ?? email)
+                    .SetProperty(s => s.EmailNormalized, s => s.EmailNormalized ?? emailNormalized)
+                    .SetProperty(s => s.LastSeenAt, now)
+                    .SetProperty(s => s.ShareToken, (string?)null)
+                    .SetProperty(s => s.ShareTokenExpiresAt, (DateTimeOffset?)null), ct);
+        }
+        else
+        {
+            await db.CalendarSessions
+                .Where(s => s.Id == session.Id)
+                .ExecuteUpdateAsync(updates => updates
+                    .SetProperty(s => s.LastSeenAt, now)
+                    .SetProperty(s => s.ShareToken, (string?)null)
+                    .SetProperty(s => s.ShareTokenExpiresAt, (DateTimeOffset?)null), ct);
+        }
+
+        return Redirect($"/calendars/builder?id={session.CalendarId:D}");
     }
 
     private void QueueShareInviteEmail(
@@ -1249,10 +931,7 @@ public sealed class CalendarsController(
         var email = invitee?.Email ?? session.Email ?? fallbackEmail;
         if (string.IsNullOrWhiteSpace(email))
         {
-            _logger.LogDebug(
-                "Skipping invite email because email is empty for calendar {CalendarId} (user: {UserId}).",
-                calendar.Id,
-                invitee?.Id);
+            _logger.LogDebug("Skipping invite email because email is empty for calendar {CalendarId} (user: {UserId}).", calendar.Id, invitee?.Id);
             return;
         }
 
@@ -1260,9 +939,7 @@ public sealed class CalendarsController(
 
         if (!recipientHasAccount && string.IsNullOrWhiteSpace(session.ShareToken))
         {
-            _logger.LogDebug(
-                "Skipping invite email because share token is missing for calendar {CalendarId}.",
-                calendar.Id);
+            _logger.LogDebug("Skipping invite email because share token is missing for calendar {CalendarId}.", calendar.Id);
             return;
         }
 
@@ -1291,21 +968,13 @@ public sealed class CalendarsController(
 
     private DateTimeZone ResolveViewerZone()
     {
-        if (TryResolveTimeZone(GetRequestedTimeZoneId(), out var zone))
-        {
-            return zone;
-        }
-
+        if (TryResolveTimeZone(GetRequestedTimeZoneId(), out var zone)) return zone;
         return DateTimeZone.Utc;
     }
 
     private DateTimeZone ResolveUploaderZone(string? providedTimeZone)
     {
-        if (TryResolveTimeZone(providedTimeZone, out var zone))
-        {
-            return zone;
-        }
-
+        if (TryResolveTimeZone(providedTimeZone, out var zone)) return zone;
         return ResolveViewerZone();
     }
 
@@ -1315,13 +984,8 @@ public sealed class CalendarsController(
         {
             var trimmed = timeZoneId.Trim();
             var resolved = _timeZoneProvider.GetZoneOrNull(trimmed);
-            if (resolved is not null)
-            {
-                zone = resolved;
-                return true;
-            }
+            if (resolved is not null) { zone = resolved; return true; }
         }
-
         zone = DateTimeZone.Utc;
         return false;
     }
@@ -1331,37 +995,25 @@ public sealed class CalendarsController(
         if (Request.Query.TryGetValue("tz", out var queryTz) && queryTz.Count > 0)
         {
             var fromQuery = queryTz.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(fromQuery))
-            {
-                return fromQuery;
-            }
+            if (!string.IsNullOrWhiteSpace(fromQuery)) return fromQuery;
         }
 
         if (Request.Headers.TryGetValue("Time-Zone", out var headerTz) && headerTz.Count > 0)
         {
             var fromHeader = headerTz.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(fromHeader))
-            {
-                return fromHeader;
-            }
+            if (!string.IsNullOrWhiteSpace(fromHeader)) return fromHeader;
         }
 
         if (Request.Headers.TryGetValue("X-Timezone", out var altHeader) && altHeader.Count > 0)
         {
             var fromHeader = altHeader.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(fromHeader))
-            {
-                return fromHeader;
-            }
+            if (!string.IsNullOrWhiteSpace(fromHeader)) return fromHeader;
         }
 
         if (Request.Headers.TryGetValue("Timezone", out var legacyHeader) && legacyHeader.Count > 0)
         {
             var fromHeader = legacyHeader.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(fromHeader))
-            {
-                return fromHeader;
-            }
+            if (!string.IsNullOrWhiteSpace(fromHeader)) return fromHeader;
         }
 
         return null;
@@ -1369,17 +1021,11 @@ public sealed class CalendarsController(
 
     private static string? NormalizeOffset(string? rawOffset, DateTimeOffset time, DateTimeZone zone)
     {
-        if (!string.IsNullOrWhiteSpace(rawOffset))
-        {
-            return rawOffset;
-        }
+        if (!string.IsNullOrWhiteSpace(rawOffset)) return rawOffset;
 
         var instant = Instant.FromDateTimeOffset(time);
         var offset = zone.GetUtcOffset(instant);
-        if (offset == Offset.Zero)
-        {
-            return "Z";
-        }
+        if (offset == Offset.Zero) return "Z";
 
         var offsetSpan = offset.ToTimeSpan();
         var sign = offsetSpan >= TimeSpan.Zero ? "+" : "-";

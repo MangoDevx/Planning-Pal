@@ -50,10 +50,7 @@ public sealed class CalendarShareEmailService(
             return;
         }
 
-        var templateId = payload.RecipientHasAccount
-            ? _options.RegisteredTemplateId
-            : _options.InviteTemplateId;
-
+        var templateId = payload.RecipientHasAccount ? _options.RegisteredTemplateId : _options.InviteTemplateId;
         if (templateId <= 0)
         {
             _logger.LogWarning("Brevo template id not configured for {Kind} invites.", payload.RecipientHasAccount ? "registered" : "pending");
@@ -110,17 +107,9 @@ public sealed class CalendarShareEmailService(
 
     private static string? BuildLink(bool recipientHasAccount, Guid calendarId, string? shareToken)
     {
-        if (recipientHasAccount)
-        {
-            return $"{AppBaseUrl}/calendars/builder?id={calendarId:D}";
-        }
-
-        if (string.IsNullOrWhiteSpace(shareToken))
-        {
-            return null;
-        }
-
+        if (recipientHasAccount) return $"{AppBaseUrl}/calendars/builder?id={calendarId:D}";
+        if (string.IsNullOrWhiteSpace(shareToken)) return null;
         var encodedToken = Uri.EscapeDataString(shareToken);
-        return $"{AppBaseUrl}/login?shareToken={encodedToken}";
+        return $"{AppBaseUrl}/api/calendars/shares/accept/link?token={encodedToken}";
     }
 }
