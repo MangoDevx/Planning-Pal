@@ -595,8 +595,8 @@ public sealed class CalendarsController(
         if (calendar is null) return NotFound();
 
         var shares = calendar.Sessions
-            .Where(s => s.RevokedAt == null && s.User is not null)
-            .Select(s => ClientDtos.ToCalendarShareDto(s, s.User!))
+            .Where(s => s.RevokedAt == null && s.UserId.HasValue && s.UserId != Guid.Empty)
+            .Select(s => ClientDtos.ToCalendarShareDto(s, s.User))
             .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
