@@ -2,7 +2,7 @@ import Navbar from "./components/Navbar";
 import Carousel from "./components/Carousel";
 import CalendarSlide from "./components/CalendarSlide";
 import GraphSlide from "./components/GraphSlide";
-import { Rocket, HatGlasses, Code, ChevronDown } from "lucide-react";
+import { Rocket, HatGlasses, TabletSmartphone, ChevronDown } from "lucide-react";
 import Image from "next/image";
 
 export default function LandingPage() {
@@ -61,7 +61,6 @@ export default function LandingPage() {
 
       {/* ----- DARK THEME SECTIONS ----- */}
       <div className="bg-[oklch(0.1913_0_0)] text-[oklch(0.92_0_0)]">
-        {/* FEATURES — lively animated cards */}
         <section id="features" className="min-h-svh flex items-center py-20">
           <div className="site-container-wide w-full">
             <h2 className="text-center text-3xl font-bold">Why Planning Pal</h2>
@@ -111,14 +110,14 @@ export default function LandingPage() {
               />
               <InfoCard
                 title="Privacy"
-                desc="Your data is yours. No tracking or ads. Self-hostable (WIP)."
+                desc="GDPR and CCPA Compliant (WIP)."
                 icon={<HatGlasses className="h-7 w-7 text-accent" />}
                 accent="from-[oklch(0.72_0.06_140)] to-[oklch(0.78_0.07_140)]"
               />
               <InfoCard
-                title="Open Source"
-                desc="Open source. Read the code, contribute, make it yours (WIP)."
-                icon={<Code className="h-7 w-7 text-accent" />}
+                title="Seamless"
+                desc="Enjoy a seamless experience between all platforms. At home, at work, on the go. (WIP)"
+                icon={<TabletSmartphone className="h-7 w-7 text-accent" />}
                 accent="from-[oklch(0.75_0.1_160)] to-[oklch(0.82_0.12_160)]"
               />
             </div>
