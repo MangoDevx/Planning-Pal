@@ -25,7 +25,10 @@ public static class ClientDtos
         DateTimeOffset TimeUtc,
         string? LastUpdatedByTimeZone,
         string? LastUpdatedByName,
-        string? Status);
+        string? Status,
+        int? ReminderLeadDays,
+        int? ReminderTimeOfDayMinutes,
+        DateTimeOffset? ReminderNextFireAtUtc);
 
     public sealed record CalendarDto(
         Guid Id,
@@ -61,7 +64,9 @@ public static class ClientDtos
         double? Weight,
         Guid? LastUpdatedBy,
         DateTimeOffset? LastUpdatedAt,
-        string? Status);
+        string? Status,
+        int? ReminderLeadDays,
+        int? ReminderTimeOfDayMinutes);
 
     public sealed record SetPriorityRequest(Guid CalendarId, bool IsPriority, Guid? SessionId = null);
 
@@ -185,7 +190,10 @@ public static class ClientDtos
                     utc,
                     t.LastUpdatedByTimeZone,
                     ResolveUserName(t.LastUpdatedBy),
-                    "unchanged");
+                    "unchanged",
+                    t.ReminderLeadDays,
+                    t.ReminderTimeOfDayMinutes,
+                    t.ReminderNextFireAt?.ToUniversalTime());
             })
             .ToArray();
 

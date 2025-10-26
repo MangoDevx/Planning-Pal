@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
-import { ArrowBigLeft, ArrowBigRight, Calendar as CalendarIcon, Plus } from "lucide-react";
+import { ArrowBigLeft, ArrowBigRight, Bell, Calendar as CalendarIcon, Plus } from "lucide-react";
 import MonthPickerModal from "@/app/components/MonthPickerModal";
 import type { CalendarTask, Tone } from "@/lib/types/calendar";
 import { buildTonePalette, resolvePaletteColor, type TonePalette } from "@/lib/utils/colorPalette";
@@ -59,6 +59,22 @@ function nextMonth(d: Date, delta: number) {
 
 function timeLabel(d: Date) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatTimeLabel(label: string) {
+  const [hours, minutes] = label.split(":").map((segment) => Number(segment));
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return label;
+  const stub = new Date();
+  stub.setHours(hours, minutes, 0, 0);
+  return stub.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function formatReminderDescription(task: CalendarTask) {
+  if (task.reminderLeadDays == null || task.reminderTimeOfDayLabel == null) return null;
+  const lead = task.reminderLeadDays;
+  const dayLabel = lead === 0 ? "On the day" : `${lead} day${lead === 1 ? "" : "s"} before`;
+  const time = formatTimeLabel(task.reminderTimeOfDayLabel);
+  return `${dayLabel} at ${time}`;
 }
 
 function dayHeaderLabel(d: Date) {
@@ -166,6 +182,7 @@ const baseCellClass = [
               const { className: toneClassName, style: toneStyle } = getTonePresentation(task.tone, task.color, palette);
               const updatedAtLabel = task.lastUpdatedAt ? task.lastUpdatedAt.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : null;
               const updatedByLabel = task.lastUpdatedByName ?? undefined;
+              const reminderCopy = formatReminderDescription(task);
               return (
                 <li
                   key={task.id}
@@ -191,6 +208,12 @@ const baseCellClass = [
                     <p className="text-[11px] text-white/65">
                       {updatedByLabel ? `Updated by ${updatedByLabel}` : "Updated"}
                       {updatedAtLabel ? ` · ${updatedAtLabel}` : ""}
+                    </p>
+                  )}
+                  {reminderCopy && (
+                    <p className="flex items-center gap-1 text-[11px] text-white/70">
+                      <Bell className="h-3 w-3" />
+                      {reminderCopy}
                     </p>
                   )}
                 </li>

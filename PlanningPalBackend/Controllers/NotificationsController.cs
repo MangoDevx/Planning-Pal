@@ -1,0 +1,99 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using PlanningPalBackend.Models;
+
+namespace PlanningPalBackend.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Produces("application/json")]
+public sealed class NotificationsController(
+    IDbContextFactory<AppDb> dbFactory,
+    IOptions<PushOptions> pushOptions) : ControllerBase
+{
+    private readonly IDbContextFactory<AppDb> _dbFactory = dbFactory;
+    private readonly PushOptions _pushOptions = pushOptions.Value;
+
+    [HttpGet("key")]
+    [AllowAnonymous]
+    public ActionResult<object> GetPublicKey()
+    {
+        if (string.IsNullOrWhiteSpace(_pushOptions.PublicKey))
+        {
+            return NotFound();
+        }
+
+        return Ok(new { PublicKey = _pushOptions.PublicKey });
+    }
+
+    [HttpPost("subscribe")]
+    [Authorize]
+    public async Task<IActionResult> Subscribe([FromBody] PushSubscriptionRequest request, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_pushOptions.PublicKey) || string.IsNullOrWhiteSpace(_pushOptions.PrivateKey))
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "Push notifications are not configured.");
+        }
+
+        if (request.Keys is null || string.IsNullOrWhiteSpace(request.Endpoint) ||
+            string.IsNullOrWhiteSpace(request.Keys.P256dh) || string.IsNullOrWhiteSpace(request.Keys.Auth))
+        {
+            return BadRequest("Subscription payload is invalid.");
+        }
+
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            return Unauthorized();
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var existing = await db.PushSubscriptions.SingleOrDefaultAsync(s => s.Endpoint == request.Endpoint, cancellationToken);
+        if (existing is null)
+        {
+            existing = new DbNotificationModels.PushSubscription
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                Endpoint = request.Endpoint,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.PushSubscriptions.Add(existing);
+        }
+        else
+        {
+            existing.UserId = user.Id;
+        }
+
+        existing.P256dh = request.Keys.P256dh;
+        existing.Auth = request.Keys.Auth;
+        existing.Platform = request.Platform?.Trim();
+        existing.UserAgent = request.UserAgent?.Trim() ?? Request.Headers["User-Agent"].ToString();
+        existing.LastUsedAt = DateTimeOffset.UtcNow;
+        existing.ExpirationTime = request.ExpirationTimeUnixMs.HasValue
+            ? DateTimeOffset.FromUnixTimeMilliseconds(request.ExpirationTimeUnixMs.Value)
+            : null;
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(new { Status = "Subscribed" });
+    }
+}
+
+public sealed record PushSubscriptionKeysDto(string P256dh, string Auth);
+
+public sealed record PushSubscriptionRequest(
+    string Endpoint,
+    PushSubscriptionKeysDto? Keys,
+    long? ExpirationTimeUnixMs,
+    string? Platform,
+    string? UserAgent);

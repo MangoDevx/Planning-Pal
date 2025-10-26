@@ -253,6 +253,19 @@ namespace PlanningPalBackend.Migrations
                     b.Property<bool?>("Optional")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ReminderJobId")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReminderLeadDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("ReminderNextFireAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReminderTimeOfDayMinutes")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("SourceTimeZone")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
@@ -443,6 +456,57 @@ namespace PlanningPalBackend.Migrations
                     b.ToTable("Notes");
                 });
 
+            modelBuilder.Entity("PlanningPalBackend.Models.DbNotificationModels+PushSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ExpirationTime")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Platform")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PushSubscriptions");
+                });
+
             modelBuilder.Entity("PlanningPalBackend.Models.DbCalendarModels+Calendar", b =>
                 {
                     b.HasOne("PlanningPalBackend.Models.DbAuthModels+User", "User")
@@ -556,6 +620,17 @@ namespace PlanningPalBackend.Migrations
                         .IsRequired();
 
                     b.Navigation("Color");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PlanningPalBackend.Models.DbNotificationModels+PushSubscription", b =>
+                {
+                    b.HasOne("PlanningPalBackend.Models.DbAuthModels+User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });

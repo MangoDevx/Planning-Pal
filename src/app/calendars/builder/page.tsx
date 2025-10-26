@@ -14,7 +14,7 @@ import { useCalendar } from "@/lib/hooks/useCalendar";
 import { useColors } from "@/lib/hooks/useColors";
 import { useLabels } from "@/lib/hooks/useLabels";
 import { saveCalendar } from "@/lib/api/calendars";
-import { CalendarTask, taskDtoToCalendarTask, CALENDAR_PERMISSION, TaskStatus } from "@/lib/types/calendar";
+import { CalendarTask, taskDtoToCalendarTask, CALENDAR_PERMISSION, TaskStatus, timeLabelToMinutes, minutesToTimeLabel } from "@/lib/types/calendar";
 import type { CalendarDto } from "@/lib/types/calendar";
 import type { Label } from "@/lib/types/labels";
 import SideRail from "@/app/components/SideRail";
@@ -211,6 +211,11 @@ function combineDateAndTime(date: string, time: string) {
   return result;
 }
 
+function clampReminderLeadDays(value?: number) {
+  if (typeof value !== "number" || Number.isNaN(value)) return 0;
+  return Math.max(0, Math.min(30, Math.round(value)));
+}
+
 function toFormValues(task: CalendarTask): CalendarTaskFormValues {
   const date = task.start;
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -221,6 +226,9 @@ function toFormValues(task: CalendarTask): CalendarTaskFormValues {
     tone: task.tone ?? "indigo",
     labelId: task.labelId,
     optional: task.optional,
+    reminderEnabled: Boolean(task.reminderLeadDays ?? task.reminderTimeOfDayMinutes ?? task.reminderTimeOfDayLabel),
+    reminderLeadDays: task.reminderLeadDays ?? 1,
+    reminderTime: task.reminderTimeOfDayLabel ?? "09:00",
   };
 }
 
@@ -266,6 +274,10 @@ function buildTaskFromForm(
         ? "updated"
         : "unchanged";
 
+  const reminderLeadDays = values.reminderEnabled ? clampReminderLeadDays(values.reminderLeadDays) : null;
+  const reminderMinutes = values.reminderEnabled ? timeLabelToMinutes(values.reminderTime) : null;
+  const reminderLabel = values.reminderEnabled && reminderMinutes !== null ? minutesToTimeLabel(reminderMinutes) : null;
+
   return {
     id: existing?.id ?? generateId(),
     title: values.title,
@@ -288,6 +300,10 @@ function buildTaskFromForm(
     lastUpdatedByName: existing?.lastUpdatedByName,
     lastUpdatedByTimeZone: resolvedTimeZone ?? existing?.lastUpdatedByTimeZone,
     status,
+    reminderLeadDays,
+    reminderTimeOfDayMinutes: reminderMinutes,
+    reminderTimeOfDayLabel: reminderLabel,
+    reminderNextFireAt: values.reminderEnabled ? existing?.reminderNextFireAt ?? null : null,
   };
 }
 

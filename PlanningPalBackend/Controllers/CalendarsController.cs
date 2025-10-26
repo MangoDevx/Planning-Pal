@@ -27,7 +27,8 @@ public sealed class CalendarsController(
     IHubContext<CalendarHub, ICalendarClient> calendarHub,
     ILogger<CalendarsController> logger,
     IBackgroundTaskQueue taskQueue,
-    IServiceProvider serviceProvider) : ControllerBase
+    IServiceProvider serviceProvider,
+    ITaskReminderScheduler reminderScheduler) : ControllerBase
 {
     private readonly IDbContextFactory<AppDb> _dbFactory = dbFactory;
     private readonly IClock _clock = clock;
@@ -36,6 +37,7 @@ public sealed class CalendarsController(
     private readonly ILogger<CalendarsController> _logger = logger;
     private readonly IBackgroundTaskQueue _taskQueue = taskQueue;
     private readonly IServiceProvider _serviceProvider = serviceProvider;
+    private readonly ITaskReminderScheduler _reminderScheduler = reminderScheduler;
     private static readonly TimeSpan ShareTokenLifetime = TimeSpan.FromMinutes(30);
 
     [HttpGet("list")]
@@ -374,6 +376,7 @@ public sealed class CalendarsController(
 
         var existingTasks = isNew ? new Dictionary<Guid, DbCalendarModels.CalendarTask>() : calendar.Tasks.ToDictionary(t => t.Id);
         var tasksToDeleteExplicit = new List<DbCalendarModels.CalendarTask>();
+        var reminderJobsToCancel = new List<string>();
 
         foreach (var reqTask in request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
         {
@@ -389,6 +392,10 @@ public sealed class CalendarsController(
             {
                 if (isExisting && existingTask is not null)
                 {
+                    if (!string.IsNullOrWhiteSpace(existingTask.ReminderJobId))
+                    {
+                        reminderJobsToCancel.Add(existingTask.ReminderJobId);
+                    }
                     tasksToDeleteExplicit.Add(existingTask);
                     existingTasks.Remove(taskId);
                 }
@@ -453,6 +460,21 @@ public sealed class CalendarsController(
             if (previousOptional != reqTask.Optional) { task.Optional = reqTask.Optional; changed = true; }
             if (previousWeight != reqTask.Weight) { task.Weight = reqTask.Weight; changed = true; }
 
+            var normalizedLeadDays = NormalizeReminderLeadDays(reqTask.ReminderLeadDays);
+            var normalizedReminderMinutes = NormalizeReminderMinutes(reqTask.ReminderTimeOfDayMinutes);
+            if (task.ReminderLeadDays != normalizedLeadDays || task.ReminderTimeOfDayMinutes != normalizedReminderMinutes)
+            {
+                if (!string.IsNullOrWhiteSpace(task.ReminderJobId))
+                {
+                    reminderJobsToCancel.Add(task.ReminderJobId);
+                }
+
+                task.ReminderLeadDays = normalizedLeadDays;
+                task.ReminderTimeOfDayMinutes = normalizedReminderMinutes;
+                task.ReminderNextFireAt = null;
+                changed = true;
+            }
+
             if (changed)
             {
                 task.LastUpdatedBy = user.Id;
@@ -462,7 +484,17 @@ public sealed class CalendarsController(
         }
 
         if (tasksToDeleteExplicit.Count > 0) db.CalendarTasks.RemoveRange(tasksToDeleteExplicit);
-        if (existingTasks.Count > 0) db.CalendarTasks.RemoveRange(existingTasks.Values);
+        if (existingTasks.Count > 0)
+        {
+            foreach (var leftover in existingTasks.Values)
+            {
+                if (!string.IsNullOrWhiteSpace(leftover.ReminderJobId))
+                {
+                    reminderJobsToCancel.Add(leftover.ReminderJobId);
+                }
+            }
+            db.CalendarTasks.RemoveRange(existingTasks.Values);
+        }
 
         if (isOwner && calendar.IsPriority)
         {
@@ -479,6 +511,14 @@ public sealed class CalendarsController(
                     .SetProperty(s => s.IsPriority, false), cancellationToken);
         }
 
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (reminderJobsToCancel.Count > 0)
+        {
+            await _reminderScheduler.CancelJobsAsync(reminderJobsToCancel, cancellationToken);
+        }
+
+        await _reminderScheduler.SyncCalendarAsync(calendar, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         var persistedCalendar = await db.Calendars
@@ -1176,4 +1216,10 @@ public sealed class CalendarsController(
         var absolute = offsetSpan.Duration();
         return $"{sign}{absolute:hh\\:mm}";
     }
+
+    private static int? NormalizeReminderLeadDays(int? value)
+        => value is >= 0 and <= 30 ? value : null;
+
+    private static int? NormalizeReminderMinutes(int? value)
+        => value is >= 0 and < 24 * 60 ? value : null;
 }

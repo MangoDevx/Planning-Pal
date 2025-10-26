@@ -13,6 +13,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<DbNoteModels.Note> Notes { get; set; } = null!;
     public DbSet<DbColorModels.Color> Colors { get; set; } = null!;
     public DbSet<DbLabelModels.Label> Labels { get; set; } = null!;
+    public DbSet<DbNotificationModels.PushSubscription> PushSubscriptions { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -145,6 +146,21 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
                 .WithMany()
                 .HasForeignKey(l => l.ColorId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<DbNotificationModels.PushSubscription>(e =>
+        {
+            e.HasKey(s => s.Id);
+            e.HasIndex(s => s.Endpoint).IsUnique();
+            e.Property(s => s.Endpoint).HasMaxLength(2048);
+            e.Property(s => s.P256dh).HasMaxLength(256);
+            e.Property(s => s.Auth).HasMaxLength(256);
+            e.Property(s => s.UserAgent).HasMaxLength(512);
+            e.Property(s => s.Platform).HasMaxLength(160);
+            e.HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

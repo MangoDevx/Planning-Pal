@@ -79,6 +79,15 @@ public static class DbCalendarModels
         [MaxLength(100)]
         public string? LastUpdatedByTimeZone { get; set; }
 
+        public int? ReminderLeadDays { get; set; }
+
+        public int? ReminderTimeOfDayMinutes { get; set; }
+
+        public DateTimeOffset? ReminderNextFireAt { get; set; }
+
+        [MaxLength(100)]
+        public string? ReminderJobId { get; set; }
+
         public Calendar? Calendar { get; set; }
 
         [ForeignKey(nameof(LabelId))]

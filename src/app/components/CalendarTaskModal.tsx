@@ -11,6 +11,9 @@ export type CalendarTaskFormValues = {
   tone: Tone;
   labelId?: string;
   optional?: boolean;
+  reminderEnabled: boolean;
+  reminderLeadDays: number;
+  reminderTime: string;
 };
 
 export default function CalendarTaskModal({
@@ -56,10 +59,14 @@ export default function CalendarTaskModal({
   const [tone, setTone] = useState<Tone>("indigo");
   const [labelId, setLabelId] = useState<string>("");
   const [optional, setOptional] = useState<boolean>(false);
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderLeadDays, setReminderLeadDays] = useState(1);
+  const [reminderTime, setReminderTime] = useState("09:00");
   const [managerOpen, setManagerOpen] = useState(false);
   const [managerError, setManagerError] = useState<string>();
   const [managerBusyId, setManagerBusyId] = useState<string | null>(null);
   const [creatingLabel, setCreatingLabel] = useState(false);
+  const reminderDayOptions = useMemo(() => Array.from({ length: 31 }, (_, index) => index), []);
   const palette = useMemo(() => buildTonePalette(colors), [colors]);
 
   const findColorById = (id?: string) => (id ? colors.find((color) => color.id === id) : undefined);
@@ -135,6 +142,9 @@ export default function CalendarTaskModal({
     setTone(initialTone);
     setLabelId(task?.labelId ?? "");
     setOptional(task?.optional ?? false);
+    setReminderEnabled(task?.reminderEnabled ?? false);
+    setReminderLeadDays(task?.reminderLeadDays ?? 1);
+    setReminderTime(task?.reminderTime ?? "09:00");
     setManagerOpen(false);
     setManagerError(undefined);
     setManagerBusyId(null);
@@ -173,6 +183,9 @@ export default function CalendarTaskModal({
       tone,
       labelId: labelId || undefined,
       optional,
+      reminderEnabled,
+      reminderLeadDays,
+      reminderTime,
     });
     onClose();
   };
@@ -315,6 +328,56 @@ export default function CalendarTaskModal({
             />
             Optional task
           </label>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-white/90">Remind me</p>
+              <p className="text-[11px] text-white/60">Send a notification before this task starts.</p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs text-white/80">
+              <input
+                type="checkbox"
+                checked={reminderEnabled}
+                onChange={(e) => setReminderEnabled(e.target.checked)}
+                className="h-4 w-4 rounded border border-white/20 bg-white/10"
+              />
+              Enable
+            </label>
+          </div>
+
+          {reminderEnabled ? (
+            <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              <label className="grid gap-1">
+                <span className="text-xs uppercase tracking-wide text-white/60">Days in advance</span>
+                <select
+                  value={reminderLeadDays}
+                  onChange={(e) => setReminderLeadDays(Number(e.target.value))}
+                  className="rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white/90 focus:outline-none focus:ring-2 focus:ring-accent/60"
+                >
+                  {reminderDayOptions.map((day) => (
+                    <option key={day} value={day}>
+                      {day === 0 ? "Same day" : `${day} day${day === 1 ? "" : "s"} before`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1">
+                <span className="text-xs uppercase tracking-wide text-white/60">Send at</span>
+                <input
+                  type="time"
+                  value={reminderTime}
+                  onChange={(e) => setReminderTime(e.target.value)}
+                  className="rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white/90 focus:outline-none focus:ring-2 focus:ring-accent/60"
+                  step={300}
+                  required
+                />
+              </label>
+            </div>
+          ) : (
+            <p className="text-[11px] text-white/60">Choose 0–30 days and a time to get notified.</p>
+          )}
         </div>
 
         <footer className="flex justify-between gap-3">

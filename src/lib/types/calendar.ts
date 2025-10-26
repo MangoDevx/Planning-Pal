@@ -32,6 +32,10 @@ export type CalendarTask = {
   lastUpdatedByTimeZone?: string;
   lastUpdatedByName?: string;
   status?: TaskStatus;
+  reminderLeadDays?: number | null;
+  reminderTimeOfDayMinutes?: number | null;
+  reminderTimeOfDayLabel?: string | null;
+  reminderNextFireAt?: Date | null;
 };
 
 export type CalendarTaskDto = {
@@ -53,6 +57,9 @@ export type CalendarTaskDto = {
   LastUpdatedByTimeZone?: string | null;
   LastUpdatedByName?: string | null;
   Status?: TaskStatus | null;
+  ReminderLeadDays?: number | null;
+  ReminderTimeOfDayMinutes?: number | null;
+  ReminderNextFireAtUtc?: string | null;
 };
 
 export type CalendarDto = {
@@ -139,6 +146,26 @@ function offsetFromDate(date: Date) {
   return `${sign}${hours}:${mins}`;
 }
 
+export function minutesToTimeLabel(minutes?: number | null) {
+  if (typeof minutes !== "number" || Number.isNaN(minutes)) return null;
+  const bounded = Math.max(0, Math.min(1439, Math.round(minutes)));
+  const hours = String(Math.floor(bounded / 60)).padStart(2, "0");
+  const mins = String(bounded % 60).padStart(2, "0");
+  return `${hours}:${mins}`;
+}
+
+export function timeLabelToMinutes(label?: string | null) {
+  if (!label) return null;
+  const parts = label.split(":");
+  if (parts.length < 2) return null;
+  const hours = Number(parts[0]);
+  const minutes = Number(parts[1]);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  const total = hours * 60 + minutes;
+  if (total < 0 || total >= 1440) return null;
+  return total;
+}
+
 export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string): CalendarTask {
   const start = parseDateTime(dto.Time, dto.Offset);
   const end = new Date(start);
@@ -147,6 +174,10 @@ export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string):
   }
 
   const timeUtc = dto.TimeUtc ? new Date(dto.TimeUtc) : new Date(start);
+  const reminderLeadDays = dto.ReminderLeadDays ?? null;
+  const reminderMinutes = dto.ReminderTimeOfDayMinutes ?? null;
+  const reminderLabel = minutesToTimeLabel(reminderMinutes);
+  const reminderNextFireAt = dto.ReminderNextFireAtUtc ? new Date(dto.ReminderNextFireAtUtc) : null;
 
   return {
     id: dto.Id ?? `${calendarId}-${dto.Name}-${start.toISOString()}`,
@@ -170,6 +201,10 @@ export function taskDtoToCalendarTask(dto: CalendarTaskDto, calendarId: string):
     lastUpdatedByTimeZone: dto.LastUpdatedByTimeZone ?? undefined,
     lastUpdatedByName: dto.LastUpdatedByName ?? undefined,
     status: dto.Status ?? "unchanged",
+    reminderLeadDays,
+    reminderTimeOfDayMinutes: reminderMinutes,
+    reminderTimeOfDayLabel: reminderLabel,
+    reminderNextFireAt: reminderNextFireAt ?? undefined,
   };
 }
 
@@ -196,5 +231,9 @@ export function calendarTaskToDto(task: CalendarTask, fallbackTimeZone?: string 
     LastUpdatedByTimeZone: task.lastUpdatedByTimeZone ?? null,
     LastUpdatedByName: task.lastUpdatedByName ?? null,
     Status: task.status ?? "unchanged",
+    ReminderLeadDays: task.reminderLeadDays ?? null,
+    ReminderTimeOfDayMinutes: task.reminderTimeOfDayMinutes
+      ?? timeLabelToMinutes(task.reminderTimeOfDayLabel)
+      ?? null,
   };
 }

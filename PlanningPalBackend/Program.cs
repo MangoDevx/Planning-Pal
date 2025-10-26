@@ -1,4 +1,8 @@
 using System.Net;
+using Hangfire;
+using Hangfire.SQLite;
+using Lib.Net.Http.WebPush;
+using Lib.Net.Http.WebPush.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -28,13 +32,26 @@ builder.WebHost.ConfigureKestrel(o =>
 // Configure my DB and other services
 var cs = "Data Source=data.db";
 builder.Services.AddDbContextFactory<AppDb>(o => o.UseSqlite(cs));
+builder.Services.AddHangfire(configuration =>
+{
+    configuration
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UseSQLiteStorage(cs);
+});
+builder.Services.AddHangfireServer();
 builder.Services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
 builder.Services.AddHostedService<BackgroundTaskQueueService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddSingleton<IClock>(_ => NodaTime.SystemClock.Instance);
 builder.Services.AddSingleton<IDateTimeZoneProvider>(_ => DateTimeZoneProviders.Tzdb);
 builder.Services.AddSingleton<ICalendarPresenceTracker, CalendarPresenceTracker>();
+builder.Services.AddScoped<ITaskReminderScheduler, TaskReminderScheduler>();
+builder.Services.AddScoped<IPushNotificationService, PushNotificationService>();
+builder.Services.AddScoped<ITaskReminderDispatcher, TaskReminderDispatcher>();
 builder.Services.Configure<BrevoOptions>(builder.Configuration.GetSection(BrevoOptions.SectionName));
+builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.SectionName));
 builder.Services.AddSingleton(provider =>
 {
     var options = provider.GetRequiredService<IOptions<BrevoOptions>>().Value;
@@ -51,6 +68,19 @@ builder.Services.AddSingleton(provider =>
     return new TransactionalEmailsApi(configuration);
 });
 builder.Services.AddSingleton<ICalendarShareEmailService, CalendarShareEmailService>();
+builder.Services.AddSingleton(provider =>
+{
+    var pushOptions = provider.GetRequiredService<IOptions<PushOptions>>().Value;
+    var client = new PushServiceClient();
+    if (!string.IsNullOrWhiteSpace(pushOptions.PublicKey) && !string.IsNullOrWhiteSpace(pushOptions.PrivateKey))
+    {
+        client.DefaultAuthentication = new VapidAuthentication(pushOptions.PublicKey, pushOptions.PrivateKey)
+        {
+            Subject = pushOptions.Subject,
+        };
+    }
+    return client;
+});
 
 builder.Services
     .AddSignalR()
@@ -132,6 +162,11 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseHangfireDashboard("/jobs");
+}
 
 app.MapControllers();
 app.MapHub<CalendarHub>("/hubs/calendar");
