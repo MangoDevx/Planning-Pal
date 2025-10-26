@@ -5,6 +5,7 @@ import type {
   CalendarTaskDto,
   CalendarShareDto,
   CalendarPermissionLevel,
+  CalendarInviteDto,
 } from "@/lib/types/calendar";
 import { calendarTaskToDto } from "@/lib/types/calendar";
 import { getUserTimeZone } from "@/lib/utils/timezone";
@@ -18,6 +19,7 @@ type SaveCalendarPayload = {
 
 type SetPriorityPayload = {
   calendarId: string;
+  sessionId?: string | null;
   isPriority: boolean;
 };
 
@@ -156,6 +158,7 @@ export async function setPriorityCalendar(payload: SetPriorityPayload) {
     },
     body: JSON.stringify({
       CalendarId: payload.calendarId,
+      SessionId: payload.sessionId ?? null,
       IsPriority: payload.isPriority,
     }),
   });
@@ -299,6 +302,46 @@ export async function leaveCalendarSession(calendarId: string): Promise<void> {
   }
 }
 
+export async function acceptCalendarInvite(sessionId: string): Promise<CalendarShareDto> {
+  const base = resolveBaseUrl();
+  const url = `${base}/api/calendars/invites/${sessionId}/accept`;
+  const res = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: "{}",
+  });
+
+  if (!res.ok) {
+    const message = await res.text();
+    throw new Error(message || `Failed to accept invite (${res.status})`);
+  }
+
+  return res.json() as Promise<CalendarShareDto>;
+}
+
+export async function declineCalendarInvite(sessionId: string): Promise<void> {
+  const base = resolveBaseUrl();
+  const url = `${base}/api/calendars/invites/${sessionId}/decline`;
+  const res = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: "{}",
+  });
+
+  if (!res.ok) {
+    const message = await res.text();
+    throw new Error(message || `Failed to decline invite (${res.status})`);
+  }
+}
+
 export async function acceptCalendarShare(token: string): Promise<CalendarShareDto> {
   const base = resolveBaseUrl();
   const url = `${base}/api/calendars/shares/accept`;
@@ -326,5 +369,6 @@ export type {
   CalendarDto,
   CalendarTaskDto,
   CalendarShareDto,
+  CalendarInviteDto,
   CalendarPermissionLevel,
 };

@@ -143,6 +143,9 @@ namespace PlanningPalBackend.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("CalendarId")
                         .HasColumnType("TEXT");
 

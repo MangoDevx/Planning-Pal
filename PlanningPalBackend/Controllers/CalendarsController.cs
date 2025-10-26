@@ -63,7 +63,14 @@ public sealed class CalendarsController(
             .AsNoTracking()
             .Include(s => s.Calendar)
             .ThenInclude(c => c!.Tasks)
-            .Where(s => s.UserId == user.Id && s.RevokedAt == null)
+            .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt != null)
+            .ToListAsync(cancellationToken);
+
+        var pendingInvites = await db.CalendarSessions
+            .AsNoTracking()
+            .Include(s => s.Calendar)
+            .ThenInclude(c => c!.User)
+            .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt == null)
             .ToListAsync(cancellationToken);
 
         var userIds = new HashSet<Guid> { user.Id };
@@ -103,6 +110,12 @@ public sealed class CalendarsController(
                 viewerUserId: user.Id, activeSession: s, userLookup: userLookup))
             .ToArray();
 
+        var inviteDtos = pendingInvites
+            .Where(i => i.Calendar is not null && i.Calendar!.User is not null)
+            .Select(i => ClientDtos.ToCalendarInviteDto(i, i.Calendar!, i.Calendar!.User!))
+            .OrderBy(i => i.CalendarName, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
         var payload = new ClientDtos.CalendarListDto(
             user.Id,
             ownedDtos
@@ -110,7 +123,8 @@ public sealed class CalendarsController(
                 .OrderByDescending(c => c.IsOwner)
                 .ThenByDescending(c => c.IsPriority)
                 .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-                .ToArray());
+                .ToArray(),
+            inviteDtos);
 
         return Ok(payload);
     }
@@ -144,7 +158,7 @@ public sealed class CalendarsController(
                 .Include(s => s.Calendar)
                 .ThenInclude(c => c!.Tasks)
                 .SingleOrDefaultAsync(
-                    s => s.CalendarId == id && s.UserId == user.Id && s.RevokedAt == null,
+                    s => s.CalendarId == id && s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt != null,
                     cancellationToken);
 
             if (session?.Calendar is null) return NotFound();
@@ -214,7 +228,7 @@ public sealed class CalendarsController(
                 .AsNoTracking()
                 .Include(s => s.Calendar)
                 .ThenInclude(c => c!.Tasks)
-                .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.IsPriority)
+                .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt != null && s.IsPriority)
                 .OrderByDescending(s => s.Calendar!.UpdatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -224,7 +238,7 @@ public sealed class CalendarsController(
                     .AsNoTracking()
                     .Include(s => s.Calendar)
                     .ThenInclude(c => c!.Tasks)
-                    .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.Calendar != null && s.Calendar.IsPriority)
+                    .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt != null && s.Calendar != null && s.Calendar.IsPriority)
                     .OrderByDescending(s => s.Calendar!.UpdatedAt)
                     .FirstOrDefaultAsync(cancellationToken);
             }
@@ -310,7 +324,7 @@ public sealed class CalendarsController(
             {
                 isOwner = false;
                 activeSession = await db.CalendarSessions
-                    .SingleOrDefaultAsync(s => s.CalendarId == calendar.Id && s.UserId == user.Id && s.RevokedAt == null, cancellationToken);
+                    .SingleOrDefaultAsync(s => s.CalendarId == calendar.Id && s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt != null, cancellationToken);
                 if (activeSession is null || activeSession.Permission != DbCalendarModels.CalendarPermissionLevel.Editor) return Forbid();
             }
         }
@@ -552,10 +566,32 @@ public sealed class CalendarsController(
 
         if (!isOwner)
         {
-            session = await db.CalendarSessions
-                .Include(s => s.Calendar)
-                .SingleOrDefaultAsync(s => s.CalendarId == calendar.Id && s.UserId == user.Id && s.RevokedAt == null, cancellationToken);
-            if (session is null) return NotFound();
+            if (request.SessionId.HasValue)
+            {
+                session = await db.CalendarSessions
+                    .SingleOrDefaultAsync(s =>
+                        s.Id == request.SessionId.Value &&
+                        s.CalendarId == calendar.Id &&
+                        s.RevokedAt == null &&
+                        s.AcceptedAt != null,
+                        cancellationToken);
+            }
+
+            if (session is null)
+            {
+                session = await db.CalendarSessions
+                    .SingleOrDefaultAsync(s =>
+                        s.CalendarId == calendar.Id &&
+                        s.UserId == user.Id &&
+                        s.RevokedAt == null &&
+                        s.AcceptedAt != null,
+                        cancellationToken);
+            }
+
+            if (session is null || session.UserId != user.Id)
+            {
+                return NotFound();
+            }
         }
 
         var uploaderZone = ResolveUploaderZone(null).Id;
@@ -833,8 +869,61 @@ public sealed class CalendarsController(
         if (user is null) return Unauthorized();
 
         var session = await db.CalendarSessions
-            .SingleOrDefaultAsync(s => s.CalendarId == id && s.UserId == user.Id && s.RevokedAt == null, cancellationToken);
+            .SingleOrDefaultAsync(s => s.CalendarId == id && s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt != null, cancellationToken);
         if (session is null) return NotFound();
+
+        var now = DateTimeOffset.UtcNow;
+        session.RevokedAt = now;
+        session.RevokedByUserId = user.Id;
+        session.ShareToken = null;
+        session.ShareTokenExpiresAt = null;
+
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("invites/{sessionId:guid}/accept")]
+    public async Task<ActionResult<ClientDtos.CalendarShareDto>> AcceptCalendarInvite(Guid sessionId, CancellationToken cancellationToken = default)
+    {
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (user is null) return Unauthorized();
+
+        var session = await db.CalendarSessions
+            .Include(s => s.User)
+            .SingleOrDefaultAsync(s => s.Id == sessionId && s.UserId == user.Id && s.RevokedAt == null, cancellationToken);
+        if (session is null) return NotFound();
+        if (session.AcceptedAt.HasValue) return BadRequest("Invite already accepted.");
+
+        var now = DateTimeOffset.UtcNow;
+        session.AcceptedAt = now;
+        session.LastSeenAt = now;
+        session.ShareToken = null;
+        session.ShareTokenExpiresAt = null;
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(ClientDtos.ToCalendarShareDto(session, user));
+    }
+
+    [HttpPost("invites/{sessionId:guid}/decline")]
+    public async Task<IActionResult> DeclineCalendarInvite(Guid sessionId, CancellationToken cancellationToken = default)
+    {
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject)) return Unauthorized();
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (user is null) return Unauthorized();
+
+        var session = await db.CalendarSessions
+            .SingleOrDefaultAsync(s => s.Id == sessionId && s.UserId == user.Id && s.RevokedAt == null, cancellationToken);
+        if (session is null) return NotFound();
+        if (session.AcceptedAt.HasValue) return BadRequest("Invite already accepted.");
 
         var now = DateTimeOffset.UtcNow;
         session.RevokedAt = now;
@@ -893,6 +982,10 @@ public sealed class CalendarsController(
 
         session.ShareToken = null;
         session.ShareTokenExpiresAt = null;
+        if (!session.AcceptedAt.HasValue)
+        {
+            session.AcceptedAt = now;
+        }
         session.LastSeenAt = now;
 
         await db.SaveChangesAsync(cancellationToken);
@@ -947,6 +1040,7 @@ public sealed class CalendarsController(
                     .SetProperty(s => s.UserId, userId)
                     .SetProperty(s => s.Email, s => s.Email ?? email)
                     .SetProperty(s => s.EmailNormalized, s => s.EmailNormalized ?? emailNormalized)
+                    .SetProperty(s => s.AcceptedAt, now)
                     .SetProperty(s => s.LastSeenAt, now)
                     .SetProperty(s => s.ShareToken, (string?)null)
                     .SetProperty(s => s.ShareTokenExpiresAt, (DateTimeOffset?)null), ct);
@@ -956,6 +1050,7 @@ public sealed class CalendarsController(
             await db.CalendarSessions
                 .Where(s => s.Id == session.Id)
                 .ExecuteUpdateAsync(updates => updates
+                    .SetProperty(s => s.AcceptedAt, s => s.AcceptedAt ?? now)
                     .SetProperty(s => s.LastSeenAt, now)
                     .SetProperty(s => s.ShareToken, (string?)null)
                     .SetProperty(s => s.ShareTokenExpiresAt, (DateTimeOffset?)null), ct);

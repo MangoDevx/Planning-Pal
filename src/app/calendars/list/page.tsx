@@ -14,8 +14,15 @@ import CalendarSummaryCard from "@/app/components/CalendarSummaryCard";
 import ShareCalendarModal from "@/app/components/ShareCalendarModal";
 import { useAuthUser } from "@/lib/hooks/useAuthUser";
 import { useCalendars } from "@/lib/hooks/useCalendars";
-import type { CalendarDto } from "@/lib/api/calendars";
-import { deleteCalendar, setPriorityCalendar, leaveCalendarSession } from "@/lib/api/calendars";
+import type { CalendarDto, CalendarInviteDto } from "@/lib/api/calendars";
+import { CALENDAR_PERMISSION } from "@/lib/types/calendar";
+import {
+  deleteCalendar,
+  setPriorityCalendar,
+  leaveCalendarSession,
+  acceptCalendarInvite,
+  declineCalendarInvite,
+} from "@/lib/api/calendars";
 import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
 
 type PriorityDraft = Record<string, boolean>;
@@ -63,7 +70,7 @@ function getCalendarName(calendar: CalendarDto) {
 export default function CalendarsListPage() {
   const user = useAuthUser();
   const router = useRouter();
-  const { calendars, isLoading, error, refresh } = useCalendars({ enabled: true });
+  const { calendars, invites, isLoading, error, refresh } = useCalendars({ enabled: true });
   const [priorityDraft, setPriorityDraft] = useState<PriorityDraft>({});
   const [prioritySaving, setPrioritySaving] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
@@ -72,6 +79,7 @@ export default function CalendarsListPage() {
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const previousPositions = useRef<Record<string, DOMRect>>({});
   const [shareTarget, setShareTarget] = useState<CalendarDto | null>(null);
+  const [inviteBusy, setInviteBusy] = useState<string | null>(null);
 
   const shareOpen = Boolean(shareTarget && (shareTarget.IsOwner ?? false));
   const shareCalendarId = shareOpen && shareTarget ? shareTarget.Id : undefined;
@@ -143,7 +151,11 @@ export default function CalendarsListPage() {
     setFeedback(null);
     setFeedbackVisible(false);
     try {
-      await setPriorityCalendar({ calendarId: calendar.Id, isPriority: next });
+      await setPriorityCalendar({
+        calendarId: calendar.Id,
+        sessionId: calendar.SessionId ?? null,
+        isPriority: next,
+      });
       setFeedback({
         kind: "success",
         message: next ? `${name} is now your priority calendar.` : `${name} priority removed.`,
@@ -200,6 +212,44 @@ export default function CalendarsListPage() {
           message: err instanceof Error ? err.message : String(err),
         });
       });
+  };
+
+  const handleAcceptInvite = async (invite: CalendarInviteDto) => {
+    if (inviteBusy) return;
+    setInviteBusy(invite.SessionId);
+    setFeedback(null);
+    setFeedbackVisible(false);
+    try {
+      await acceptCalendarInvite(invite.SessionId);
+      setFeedback({ kind: "success", message: `You now have access to "${invite.CalendarName}".` });
+      refresh();
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setInviteBusy(null);
+    }
+  };
+
+  const handleDeclineInvite = async (invite: CalendarInviteDto) => {
+    if (inviteBusy) return;
+    setInviteBusy(invite.SessionId);
+    setFeedback(null);
+    setFeedbackVisible(false);
+    try {
+      await declineCalendarInvite(invite.SessionId);
+      setFeedback({ kind: "success", message: `Invitation to "${invite.CalendarName}" declined.` });
+      refresh();
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setInviteBusy(null);
+    }
   };
 
   const dismissFeedback = () => {
@@ -346,6 +396,63 @@ export default function CalendarsListPage() {
                 Create calendar
               </Link>
             </header>
+
+            {invites.length > 0 && (
+              <section className="glass glass-border rounded-2xl px-5 py-4 space-y-3">
+                <header className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-lg font-semibold text-white">Pending invitations</h2>
+                    <p className="text-sm text-white/70">Accept or decline access requests sent to you.</p>
+                  </div>
+                  <span className="text-sm text-white/60">{invites.length} {invites.length === 1 ? "invite" : "invites"}</span>
+                </header>
+                <ul className="divide-y divide-white/10">
+                  {invites.map((invite) => {
+                    const createdAt = new Date(invite.CreatedAt);
+                    const createdLabel = Number.isNaN(+createdAt)
+                      ? null
+                      : createdAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+                    const expiresAt = invite.ExpiresAt ? new Date(invite.ExpiresAt) : null;
+                    const expiresLabel = expiresAt && !Number.isNaN(+expiresAt)
+                      ? expiresAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+                      : null;
+                    const permissionLabel = invite.Permission === CALENDAR_PERMISSION.Editor ? "Editor" : "Viewer";
+                    const busy = inviteBusy === invite.SessionId;
+                    return (
+                      <li key={invite.SessionId} className="py-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+                        <div>
+                          <p className="text-base font-semibold text-white">{invite.CalendarName}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-white/70">
+                            <span>Owner: {invite.OwnerName}</span>
+                            <span>Role: {permissionLabel}</span>
+                            {createdLabel && <span>Invited {createdLabel}</span>}
+                            {expiresLabel && <span>Expires {expiresLabel}</span>}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleAcceptInvite(invite)}
+                            disabled={busy}
+                            className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-60"
+                          >
+                            {busy ? "Working…" : "Accept"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeclineInvite(invite)}
+                            disabled={busy}
+                            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm font-semibold text-white/85 hover:bg-white/10 disabled:opacity-60"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
 
             {feedback && (
               <div

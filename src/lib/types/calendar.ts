@@ -74,6 +74,7 @@ export type CalendarDto = {
 export type CalendarsResponse = {
   UserID: string;
   Calendars: CalendarDto[];
+  Invites?: CalendarInviteDto[];
 };
 
 export type CalendarShareDto = {
@@ -92,6 +93,17 @@ export type CalendarShareDto = {
   RevokedAt?: string | null;
   RevokedByUserId?: string | null;
   Status: "owner" | "accepted" | "pending";
+};
+
+export type CalendarInviteDto = {
+  SessionId: string;
+  CalendarId: string;
+  CalendarName: string;
+  OwnerName: string;
+  OwnerEmail?: string | null;
+  Permission: CalendarPermissionLevel;
+  CreatedAt: string;
+  ExpiresAt?: string | null;
 };
 
 function normalizeOffset(offset?: string | null) {

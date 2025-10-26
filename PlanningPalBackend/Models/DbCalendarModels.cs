@@ -109,6 +109,8 @@ public static class DbCalendarModels
 
         public DateTimeOffset? LastSeenAt { get; set; }
 
+        public DateTimeOffset? AcceptedAt { get; set; }
+
         public DateTimeOffset? RevokedAt { get; set; }
 
         public Guid? RevokedByUserId { get; set; }

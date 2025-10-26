@@ -264,7 +264,7 @@ const baseCellClass = [
           const key = isoDate(cellDate);
           const inMonth = cellDate.getMonth() === start.getMonth();
           const isToday = key === todayKey;
-          const items = inMonth ? tasksByDay.get(key) ?? [] : [];
+          const items = tasksByDay.get(key) ?? [];
           const maxVisible = variant === "dashboard" ? 3 : 5;
           const showMore = items.length > maxVisible;
           const visibleItems = showMore ? items.slice(0, maxVisible - 1) : items;
@@ -279,7 +279,7 @@ const baseCellClass = [
                   : "",
                 inMonth ? (isToday ? "text-white" : "text-white/90") : "text-white/50 bg-white/5",
               ].filter(Boolean).join(" ")}
-              onClick={() => inMonth && setActiveDay(cellDate)}
+              onClick={() => setActiveDay(cellDate)}
             >
               <div className="absolute right-1 top-1 text-[10px] text-white/60 select-none">
                 {cellDate.getDate()}

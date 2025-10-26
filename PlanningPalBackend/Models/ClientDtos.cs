@@ -63,9 +63,12 @@ public static class ClientDtos
         DateTimeOffset? LastUpdatedAt,
         string? Status);
 
-    public sealed record SetPriorityRequest(Guid CalendarId, bool IsPriority);
+    public sealed record SetPriorityRequest(Guid CalendarId, bool IsPriority, Guid? SessionId = null);
 
-    public sealed record CalendarListDto(Guid UserID, IReadOnlyCollection<CalendarDto> Calendars);
+    public sealed record CalendarListDto(
+        Guid UserID,
+        IReadOnlyCollection<CalendarDto> Calendars,
+        IReadOnlyCollection<CalendarInviteDto> Invites);
 
     public sealed record NoteDto(
         Guid Id,
@@ -117,6 +120,16 @@ public static class ClientDtos
         DateTimeOffset? RevokedAt,
         Guid? RevokedByUserId,
         string Status);
+
+    public sealed record CalendarInviteDto(
+        Guid SessionId,
+        Guid CalendarId,
+        string CalendarName,
+        string OwnerName,
+        string? OwnerEmail,
+        DbCalendarModels.CalendarPermissionLevel Permission,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? ExpiresAt);
 
     public sealed record CreateCalendarShareRequest(string Email, DbCalendarModels.CalendarPermissionLevel Permission);
 
@@ -250,8 +263,7 @@ public static class ClientDtos
         DbCalendarModels.CalendarSession session,
         DbAuthModels.User? user)
     {
-        var hasAccount = session.UserId.HasValue && session.UserId != Guid.Empty;
-        var status = hasAccount ? "accepted" : "pending";
+        var status = session.AcceptedAt.HasValue ? "accepted" : "pending";
         var email = user?.Email ?? session.Email;
         var name = user?.Name;
         if (string.IsNullOrWhiteSpace(name))
@@ -275,6 +287,26 @@ public static class ClientDtos
             session.RevokedAt,
             session.RevokedByUserId,
             status);
+    }
+
+    public static CalendarInviteDto ToCalendarInviteDto(
+        DbCalendarModels.CalendarSession session,
+        DbCalendarModels.Calendar calendar,
+        DbAuthModels.User owner)
+    {
+        var ownerName = string.IsNullOrWhiteSpace(owner.Name)
+            ? (string.IsNullOrWhiteSpace(owner.Email) ? "Planner" : owner.Email)
+            : owner.Name;
+
+        return new CalendarInviteDto(
+            session.Id,
+            calendar.Id,
+            calendar.Name,
+            ownerName,
+            owner.Email,
+            session.Permission,
+            session.CreatedAt,
+            session.ShareTokenExpiresAt);
     }
 
     public static CalendarShareDto ToOwnerShareDto(
