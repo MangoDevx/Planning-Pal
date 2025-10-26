@@ -1,11 +1,12 @@
 "use client";
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import Navbar from "../components/Navbar";
 import { beginLogin } from "@/lib/api/auth";
 
-export default function LoginPage() {
+function LoginPageContent() {
   const sp = useSearchParams();
   const token = sp.get("shareToken");
   const returnUrl = token
@@ -40,5 +41,13 @@ export default function LoginPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="py-24 text-center text-white/70">Loading…</div>}>
+      <LoginPageContent />
+    </Suspense>
   );
 }
