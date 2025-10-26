@@ -4,7 +4,7 @@ public sealed class PushOptions
 {
     public const string SectionName = "PushNotifications";
 
-    public string Subject { get; set; } = "mailto:support@planningpal.app";
+    public string Subject { get; set; } = "mailto:noreply@planningpal.app";
 
     public string PublicKey { get; set; } = string.Empty;
 
