@@ -52,6 +52,20 @@ builder.Services.AddScoped<IPushNotificationService, PushNotificationService>();
 builder.Services.AddScoped<ITaskReminderDispatcher, TaskReminderDispatcher>();
 builder.Services.Configure<BrevoOptions>(builder.Configuration.GetSection(BrevoOptions.SectionName));
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.SectionName));
+builder.Services.PostConfigure<PushOptions>(options =>
+{
+    var publicKey = builder.Configuration["Vapid:Public"];
+    if (!string.IsNullOrWhiteSpace(publicKey))
+    {
+        options.PublicKey = publicKey;
+    }
+
+    var privateKey = builder.Configuration["Vapid:Private"];
+    if (!string.IsNullOrWhiteSpace(privateKey))
+    {
+        options.PrivateKey = privateKey;
+    }
+});
 builder.Services.AddSingleton(provider =>
 {
     var options = provider.GetRequiredService<IOptions<BrevoOptions>>().Value;
