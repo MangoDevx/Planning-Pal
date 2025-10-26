@@ -224,23 +224,29 @@ public sealed class CalendarsController(
 
         if (calendar is null)
         {
-            session = await db.CalendarSessions
+            var prioritySessions = await db.CalendarSessions
                 .AsNoTracking()
                 .Include(s => s.Calendar)
                 .ThenInclude(c => c!.Tasks)
                 .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt != null && s.IsPriority)
+                .ToListAsync(cancellationToken);
+
+            session = prioritySessions
                 .OrderByDescending(s => s.Calendar!.UpdatedAt)
-                .FirstOrDefaultAsync(cancellationToken);
+                .FirstOrDefault();
 
             if (session?.Calendar is null)
             {
-                session = await db.CalendarSessions
+                var ownerPrioritySessions = await db.CalendarSessions
                     .AsNoTracking()
                     .Include(s => s.Calendar)
                     .ThenInclude(c => c!.Tasks)
                     .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.AcceptedAt != null && s.Calendar != null && s.Calendar.IsPriority)
+                    .ToListAsync(cancellationToken);
+
+                session = ownerPrioritySessions
                     .OrderByDescending(s => s.Calendar!.UpdatedAt)
-                    .FirstOrDefaultAsync(cancellationToken);
+                    .FirstOrDefault();
             }
 
             if (session?.Calendar is null) return NotFound();
