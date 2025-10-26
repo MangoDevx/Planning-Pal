@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState, useRef, FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Calendar as Cal, Pencil, Home, Calendar, PlusCircle, Share2, Save, ChevronRight, MessageCircle, LayoutDashboard, Globe2 } from "lucide-react";
 import type { HubConnection } from "@microsoft/signalr";
 import { HubConnectionBuilder } from "@microsoft/signalr";
@@ -321,6 +321,8 @@ function BuilderLoadingScaffold() {
 function CalendarBuilderPageInner() {
   const user = useAuthUser();
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const calendarId = searchParams.get("id") ?? undefined;
 
   const [title, setTitle] = useState("Untitled calendar");
@@ -682,6 +684,7 @@ function CalendarBuilderPageInner() {
 
   const handleSave = async () => {
     if (!canEdit) return;
+    const isNewCalendar = !calendarId;
     setSaving(true);
     setSaveMessage(undefined);
     setSaveError(undefined);
@@ -700,6 +703,11 @@ function CalendarBuilderPageInner() {
       }
       const syncedTasks = (persisted.Tasks ?? []).map((dto) => taskDtoToCalendarTask(dto, persisted.Id)).sort(sortByStart);
       setTasks(syncedTasks);
+      if (isNewCalendar && persisted.Id) {
+        const nextUrl = `${pathname}?id=${persisted.Id}`;
+        router.replace(nextUrl);
+        router.refresh();
+      }
       setSaveMessage("Calendar saved");
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : String(error));
