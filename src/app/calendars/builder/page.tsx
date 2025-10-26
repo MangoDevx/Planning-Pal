@@ -23,6 +23,7 @@ import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
 import ShareCalendarModal from "@/app/components/ShareCalendarModal";
 import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
 import { getApiBaseUrl } from "@/lib/utils/apiBase";
+import { sendTestTaskReminder } from "@/lib/api/notifications";
 import type {
   CalendarPresenceSnapshotDto,
   CalendarPresenceParticipantDto,
@@ -199,6 +200,8 @@ function MobileTools() {
     </div>
   );
 }
+
+const DEBUG_NOTIFICATIONS_ENABLED = process.env.NODE_ENV !== "production";
 
 const generateId = () =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -913,6 +916,9 @@ function CalendarBuilderPageInner() {
                   allowTaskActions={canEdit}
                   onAddTask={handleAddTask}
                   onEditTask={handleEditTask}
+                  onTestReminder={
+                    DEBUG_NOTIFICATIONS_ENABLED && calendarId ? handleTestNotification : undefined
+                  }
                 />
                 {loadError && (
                   <p className="mt-3 text-xs text-rose-300/80">{loadError}</p>
@@ -1070,3 +1076,16 @@ export default function CalendarBuilderPage() {
     </Suspense>
   );
 }
+  const handleTestNotification = async (task: CalendarTask) => {
+    if (!calendarId) {
+      setSaveError("Save the calendar before sending test notifications.");
+      return;
+    }
+    try {
+      await sendTestTaskReminder(task.id, calendarId);
+      setSaveMessage(`Test notification sent for "${task.title}"`);
+      setSaveError(undefined);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : String(error));
+    }
+  };

@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using PlanningPalBackend.Models;
+using PlanningPalBackend.Services;
 
 namespace PlanningPalBackend.Controllers;
 
@@ -13,10 +15,14 @@ namespace PlanningPalBackend.Controllers;
 [Produces("application/json")]
 public sealed class NotificationsController(
     IDbContextFactory<AppDb> dbFactory,
-    IOptions<PushOptions> pushOptions) : ControllerBase
+    IOptions<PushOptions> pushOptions,
+    IPushNotificationService pushNotifications,
+    IHostEnvironment environment) : ControllerBase
 {
     private readonly IDbContextFactory<AppDb> _dbFactory = dbFactory;
     private readonly PushOptions _pushOptions = pushOptions.Value;
+    private readonly IPushNotificationService _pushNotifications = pushNotifications;
+    private readonly IHostEnvironment _environment = environment;
 
     [HttpGet("key")]
     [AllowAnonymous]
@@ -87,6 +93,61 @@ public sealed class NotificationsController(
         await db.SaveChangesAsync(cancellationToken);
         return Ok(new { Status = "Subscribed" });
     }
+
+    [HttpPost("tasks/{taskId:guid}/test")]
+    [Authorize]
+    public async Task<IActionResult> SendTestReminder(Guid taskId, [FromBody] TestReminderRequest request, CancellationToken cancellationToken = default)
+    {
+        if (!_environment.IsDevelopment())
+        {
+            return Forbid();
+        }
+
+        if (request is null || request.CalendarId == Guid.Empty)
+        {
+            return BadRequest("CalendarId is required.");
+        }
+
+        var subject = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            return Unauthorized();
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSubject == subject, cancellationToken);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var calendar = await db.Calendars
+            .Include(c => c.Tasks)
+            .Include(c => c.Sessions)
+            .SingleOrDefaultAsync(c => c.Id == request.CalendarId, cancellationToken);
+
+        if (calendar is null)
+        {
+            return NotFound();
+        }
+
+        var hasEditorAccess = calendar.UserId == user.Id
+            || calendar.Sessions.Any(s => s.UserId == user.Id && s.AcceptedAt.HasValue && s.RevokedAt == null);
+
+        if (!hasEditorAccess)
+        {
+            return Forbid();
+        }
+
+        var task = calendar.Tasks.FirstOrDefault(t => t.Id == taskId);
+        if (task is null)
+        {
+            return NotFound();
+        }
+
+        await _pushNotifications.SendTaskReminderAsync(task, DateTimeOffset.UtcNow, cancellationToken);
+        return Ok(new { Status = "Sent" });
+    }
 }
 
 public sealed record PushSubscriptionKeysDto(string P256dh, string Auth);
@@ -97,3 +158,5 @@ public sealed record PushSubscriptionRequest(
     long? ExpirationTimeUnixMs,
     string? Platform,
     string? UserAgent);
+
+public sealed record TestReminderRequest(Guid CalendarId);

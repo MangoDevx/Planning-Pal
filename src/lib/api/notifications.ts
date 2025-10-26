@@ -49,3 +49,25 @@ export async function savePushSubscription(payload: PushSubscriptionPayload): Pr
     throw new Error(message || `Failed to save subscription (${res.status})`);
   }
 }
+
+export async function sendTestTaskReminder(taskId: string, calendarId: string): Promise<void> {
+  const base = ensureBaseUrl();
+  const res = await fetch(`${base}/api/notifications/tasks/${taskId}/test`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ CalendarId: calendarId }),
+  });
+
+  if (res.status === 403) {
+    throw new Error("Test notifications are only available in the development environment.");
+  }
+
+  if (!res.ok) {
+    const message = await res.text();
+    throw new Error(message || `Failed to send test notification (${res.status})`);
+  }
+}

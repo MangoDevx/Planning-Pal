@@ -19,6 +19,7 @@ export type MonthlyCalendarProps = {
   allowTaskActions?: boolean;
   onAddTask?: (day: Date) => void;
   onEditTask?: (task: CalendarTask) => void;
+  onTestReminder?: (task: CalendarTask) => Promise<void>;
 };
 
 const weekdayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -97,9 +98,11 @@ export default function MonthlyCalendar({
   allowTaskActions = false,
   onAddTask,
   onEditTask,
+  onTestReminder,
 }: MonthlyCalendarProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [activeDay, setActiveDay] = useState<Date | null>(null);
+  const [testingTaskId, setTestingTaskId] = useState<string | null>(null);
 
   const palette = useMemo(() => buildTonePalette([], tonePalette), [tonePalette]);
 
@@ -143,6 +146,19 @@ const baseCellClass = [
 
   const activeDayKey = activeDay ? isoDate(activeDay) : null;
   const activeTasks = activeDayKey ? tasksByDay.get(activeDayKey) ?? [] : [];
+  const canTestReminder = typeof onTestReminder === "function" && process.env.NODE_ENV !== "production";
+
+  const handleTestReminderClick = async (task: CalendarTask) => {
+    if (!onTestReminder) return;
+    setTestingTaskId(task.id);
+    try {
+      await onTestReminder(task);
+    } catch (error) {
+      console.error("Failed to send test reminder", error);
+    } finally {
+      setTestingTaskId(null);
+    }
+  };
 
   if (activeDay) {
     return (
@@ -204,6 +220,16 @@ const baseCellClass = [
                       </button>
                     )}
                   </div>
+                  {canTestReminder && (
+                    <button
+                      type="button"
+                      onClick={() => handleTestReminderClick(task)}
+                      disabled={testingTaskId === task.id}
+                      className="inline-flex items-center justify-center rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-400/20 disabled:opacity-60"
+                    >
+                      {testingTaskId === task.id ? "Sending…" : "Test notification"}
+                    </button>
+                  )}
                   {(updatedByLabel || updatedAtLabel) && (
                     <p className="text-[11px] text-white/65">
                       {updatedByLabel ? `Updated by ${updatedByLabel}` : "Updated"}
