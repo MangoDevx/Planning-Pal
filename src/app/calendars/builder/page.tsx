@@ -397,8 +397,9 @@ function CalendarBuilderPageInner() {
     }
 
     const apiBase = getApiBaseUrl();
+    const hubUrl = new URL("/hubs/calendar", apiBase).toString();
     const connection = new HubConnectionBuilder()
-      .withUrl(`${apiBase}/hubs/calendar`, { withCredentials: true })
+      .withUrl(hubUrl, { withCredentials: true })
       .withAutomaticReconnect()
       .build();
 
