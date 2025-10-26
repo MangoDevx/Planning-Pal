@@ -210,17 +210,24 @@ public sealed class CalendarsController(
 
         if (calendar is null)
         {
-            var priorityCandidates = await db.CalendarSessions
+            session = await db.CalendarSessions
                 .AsNoTracking()
                 .Include(s => s.Calendar)
                 .ThenInclude(c => c!.Tasks)
-                .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.Calendar != null && s.Calendar.IsPriority)
-                .ToListAsync(cancellationToken);
-
-            session = priorityCandidates
-                .Where(s => s.Calendar is not null)
+                .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.IsPriority)
                 .OrderByDescending(s => s.Calendar!.UpdatedAt)
-                .FirstOrDefault();
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (session?.Calendar is null)
+            {
+                session = await db.CalendarSessions
+                    .AsNoTracking()
+                    .Include(s => s.Calendar)
+                    .ThenInclude(c => c!.Tasks)
+                    .Where(s => s.UserId == user.Id && s.RevokedAt == null && s.Calendar != null && s.Calendar.IsPriority)
+                    .OrderByDescending(s => s.Calendar!.UpdatedAt)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
 
             if (session?.Calendar is null) return NotFound();
 
@@ -445,6 +452,11 @@ public sealed class CalendarsController(
                     .SetProperty(c => c.IsPriority, false)
                     .SetProperty(c => c.UpdatedAt, now)
                     .SetProperty(c => c.LastUpdatedBy, user.Id), cancellationToken);
+
+            await db.CalendarSessions
+                .Where(s => s.UserId == user.Id && s.IsPriority)
+                .ExecuteUpdateAsync(updates => updates
+                    .SetProperty(s => s.IsPriority, false), cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -532,8 +544,19 @@ public sealed class CalendarsController(
 
         var calendar = await db.Calendars
             .Include(c => c.Tasks)
-            .SingleOrDefaultAsync(c => c.Id == request.CalendarId && c.UserId == user.Id, cancellationToken);
+            .SingleOrDefaultAsync(c => c.Id == request.CalendarId, cancellationToken);
         if (calendar is null) return NotFound();
+
+        var isOwner = calendar.UserId == user.Id;
+        DbCalendarModels.CalendarSession? session = null;
+
+        if (!isOwner)
+        {
+            session = await db.CalendarSessions
+                .Include(s => s.Calendar)
+                .SingleOrDefaultAsync(s => s.CalendarId == calendar.Id && s.UserId == user.Id && s.RevokedAt == null, cancellationToken);
+            if (session is null) return NotFound();
+        }
 
         var uploaderZone = ResolveUploaderZone(null).Id;
         var nowInstant = _clock.GetCurrentInstant();
@@ -548,12 +571,25 @@ public sealed class CalendarsController(
                     .SetProperty(c => c.UpdatedAt, now)
                     .SetProperty(c => c.LastUpdatedBy, user.Id)
                     .SetProperty(c => c.LastUpdatedByTimeZone, uploaderZone), cancellationToken);
+
+            var currentSessionId = session?.Id;
+            await db.CalendarSessions
+                .Where(s => s.UserId == user.Id && s.IsPriority && (!currentSessionId.HasValue || s.Id != currentSessionId.Value))
+                .ExecuteUpdateAsync(updates => updates
+                    .SetProperty(s => s.IsPriority, false), cancellationToken);
         }
 
-        calendar.IsPriority = request.IsPriority;
-        calendar.UpdatedAt = now;
-        calendar.LastUpdatedBy = user.Id;
-        calendar.LastUpdatedByTimeZone = uploaderZone;
+        if (isOwner)
+        {
+            calendar.IsPriority = request.IsPriority;
+            calendar.UpdatedAt = now;
+            calendar.LastUpdatedBy = user.Id;
+            calendar.LastUpdatedByTimeZone = uploaderZone;
+        }
+        else if (session is not null)
+        {
+            session.IsPriority = request.IsPriority;
+        }
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -561,6 +597,13 @@ public sealed class CalendarsController(
         var userIdsForPriority = new HashSet<Guid> { user.Id, calendar.UserId };
         if (calendar.LastUpdatedBy.HasValue) userIdsForPriority.Add(calendar.LastUpdatedBy.Value);
         foreach (var task in calendar.Tasks) if (task.LastUpdatedBy.HasValue) userIdsForPriority.Add(task.LastUpdatedBy.Value);
+
+        if (session is not null)
+        {
+            if (session.UserId.HasValue && session.UserId.Value != Guid.Empty) userIdsForPriority.Add(session.UserId.Value);
+            userIdsForPriority.Add(session.CreatedByUserId);
+            if (session.RevokedByUserId.HasValue) userIdsForPriority.Add(session.RevokedByUserId.Value);
+        }
 
         var userLookup = await db.Users
             .AsNoTracking()
@@ -570,7 +613,7 @@ public sealed class CalendarsController(
         var dto = ClientDtos.ToCalendarDto(
             calendar, calendar.Tasks.Count, includeTasks: true,
             tasksOverride: null, viewerZone: viewerZone,
-            viewerUserId: user.Id, activeSession: null, userLookup: userLookup);
+            viewerUserId: user.Id, activeSession: session, userLookup: userLookup);
 
         return Ok(dto);
     }

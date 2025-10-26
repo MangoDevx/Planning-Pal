@@ -113,6 +113,8 @@ public static class DbCalendarModels
 
         public Guid? RevokedByUserId { get; set; }
 
+        public bool IsPriority { get; set; }
+
         [MaxLength(200)]
         public string? ShareToken { get; set; }
 

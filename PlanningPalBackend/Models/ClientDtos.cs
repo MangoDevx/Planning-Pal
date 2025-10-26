@@ -181,12 +181,15 @@ public static class ClientDtos
             ? DbCalendarModels.CalendarPermissionLevel.Editor
             : activeSession?.Permission ?? DbCalendarModels.CalendarPermissionLevel.Viewer;
         var lastUpdatedByName = ResolveUserName(calendar.LastUpdatedBy);
+        var isPriority = isOwner
+            ? calendar.IsPriority
+            : (activeSession?.IsPriority ?? calendar.IsPriority);
 
         return new CalendarDto(
             calendar.Id,
             calendar.UserId,
             calendar.Name,
-            calendar.IsPriority,
+            isPriority,
             calendar.UpdatedAt,
             calendar.LastUpdatedBy,
             lastUpdatedByName,

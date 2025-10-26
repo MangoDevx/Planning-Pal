@@ -31,20 +31,20 @@ export default function SideRail({ flush = false }: SideRailProps) {
     <aside className={asideClasses} aria-label="Primary navigation">
       <nav className={navClasses}>
         <Link href="/dashboard" className={linkBase} aria-label="Dashboard" title="Dashboard">
-          <LayoutDashboard className={`h-4 w-4 ${collapsed ? "text-accent" : "text-sky-300"}`} />
+          <LayoutDashboard className="h-4 w-4 text-sky-300" />
           {!collapsed && <span>Dashboard</span>}
         </Link>
         <Link href="/calendars/list" className={linkBase} aria-label="Calendars" title="Calendars">
-          <Calendar className={`h-4 w-4 ${collapsed ? "text-accent" : "text-emerald-300"}`} />
+          <Calendar className="h-4 w-4 text-emerald-300" />
           {!collapsed && <span>Calendars</span>}
         </Link>
         <Link href="/calendars/builder" className={linkBase} aria-label="Create new calendar" title="Create new calendar">
-          <PlusCircle className={`h-4 w-4 ${collapsed ? "text-accent" : "text-violet-300"}`} />
+          <PlusCircle className="h-4 w-4 text-violet-300" />
           {!collapsed && <span>New</span>}
         </Link>
         <div className="flex flex-col gap-2 pt-3 border-t border-white/10">
           <Link href="/account/details" className={linkBase} aria-label="Account settings" title="Settings">
-            <Settings className={`h-4 w-4 ${collapsed ? "text-accent" : "text-indigo-300"}`} />
+            <Settings className="h-4 w-4 text-indigo-300" />
             {!collapsed && <span>Settings</span>}
           </Link>
           <button

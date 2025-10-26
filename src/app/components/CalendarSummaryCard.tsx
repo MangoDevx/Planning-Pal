@@ -59,10 +59,10 @@ const CalendarSummaryCard = forwardRef<HTMLDivElement, CalendarSummaryCardProps>
     const isOwner = calendar.IsOwner ?? true;
     const isShared = !isOwner;
     const accessLabel = calendar.AccessLevel === CALENDAR_PERMISSION.Editor ? "Editor" : "Viewer";
-    const priorityTitle = isOwner
-      ? (isPriority ? "Priority calendar. Click to unset." : "Mark this calendar as your priority view.")
-      : "Only the owner can change priority.";
-    const showPriorityPill = isOwner && isPriority;
+    const priorityTitle = isPriority
+      ? "This is your priority calendar. Click to unset."
+      : "Mark this calendar as your priority view.";
+    const showPriorityPill = isPriority;
     const timeZoneLabel = formatTimeZoneLabel(calendar.ResolvedTimeZone ?? null);
     const cardBackground = isShared
       ? "linear-gradient(135deg, rgba(180,255,255,0.08) 0%, rgba(59,130,246,0.12) 35%, rgba(59,130,246,0.06) 100%)"
@@ -107,7 +107,7 @@ const CalendarSummaryCard = forwardRef<HTMLDivElement, CalendarSummaryCardProps>
             aria-pressed={isPriority}
             aria-label={priorityTitle}
             title={priorityTitle}
-            disabled={isUpdatingPriority || !isOwner}
+            disabled={isUpdatingPriority}
             className={`inline-flex items-center gap-2 rounded-2xl border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${isPriority
               ? "border-amber-400/70 bg-amber-500/20 text-amber-200"
               : "border-white/15 bg-white/5 text-white/80 hover:bg-white/10"
