@@ -11,8 +11,8 @@ using PlanningPalBackend;
 namespace PlanningPalBackend.Migrations
 {
     [DbContext(typeof(AppDb))]
-    [Migration("20251026120000_AddCalendarSessionPriority")]
-    partial class AddCalendarSessionPriority
+    [Migration("20251026042648_SharedPriority")]
+    partial class SharedPriority
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -144,6 +144,9 @@ namespace PlanningPalBackend.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("CalendarId")
