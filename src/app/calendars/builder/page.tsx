@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, useRef, FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, useRef, FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -361,6 +361,7 @@ function CalendarBuilderPageInner() {
   const [isSaving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string>();
   const [saveError, setSaveError] = useState<string>();
+  const saveMessageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(true);
   const [chatDraft, setChatDraft] = useState("");
@@ -390,6 +391,26 @@ function CalendarBuilderPageInner() {
   useEffect(() => {
     editingTitleRef.current = editingTitle;
   }, [editingTitle]);
+
+  useEffect(() => {
+    return () => {
+      if (saveMessageTimeoutRef.current) {
+        clearTimeout(saveMessageTimeoutRef.current);
+        saveMessageTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  const showSaveMessage = useCallback((message: string, durationMs = 4000) => {
+    if (saveMessageTimeoutRef.current) {
+      clearTimeout(saveMessageTimeoutRef.current);
+    }
+    setSaveMessage(message);
+    saveMessageTimeoutRef.current = setTimeout(() => {
+      setSaveMessage(undefined);
+      saveMessageTimeoutRef.current = null;
+    }, durationMs);
+  }, []);
 
 
   useEffect(() => {
@@ -727,13 +748,28 @@ function CalendarBuilderPageInner() {
         router.replace(nextUrl);
         router.refresh();
       }
-      setSaveMessage("Calendar saved");
+      const timestamp = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      showSaveMessage(`Saved at ${timestamp}`);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : String(error));
     } finally {
       setSaving(false);
     }
   };
+
+  const handleTestNotification = useCallback(async (task: CalendarTask) => {
+    if (!calendarId) {
+      setSaveError("Save the calendar before sending test notifications.");
+      return;
+    }
+    try {
+      await sendTestTaskReminder(task.id, calendarId);
+      showSaveMessage(`Test notification sent for "${task.title}"`);
+      setSaveError(undefined);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : String(error));
+    }
+  }, [calendarId, showSaveMessage]);
 
   const visibleTasks = useMemo(() => {
     const byId = new Map<string, CalendarTask>();
@@ -1076,16 +1112,3 @@ export default function CalendarBuilderPage() {
     </Suspense>
   );
 }
-  const handleTestNotification = async (task: CalendarTask) => {
-    if (!calendarId) {
-      setSaveError("Save the calendar before sending test notifications.");
-      return;
-    }
-    try {
-      await sendTestTaskReminder(task.id, calendarId);
-      setSaveMessage(`Test notification sent for "${task.title}"`);
-      setSaveError(undefined);
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
-    }
-  };

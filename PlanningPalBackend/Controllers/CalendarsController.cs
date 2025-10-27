@@ -513,13 +513,7 @@ public sealed class CalendarsController(
 
         await db.SaveChangesAsync(cancellationToken);
 
-        if (reminderJobsToCancel.Count > 0)
-        {
-            await _reminderScheduler.CancelJobsAsync(reminderJobsToCancel, cancellationToken);
-        }
-
-        await _reminderScheduler.SyncCalendarAsync(calendar, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        QueueReminderSync(calendar.Id, reminderJobsToCancel);
 
         var persistedCalendar = await db.Calendars
             .AsNoTracking()
@@ -1222,4 +1216,42 @@ public sealed class CalendarsController(
 
     private static int? NormalizeReminderMinutes(int? value)
         => value is >= 0 and < 24 * 60 ? value : null;
+
+    private void QueueReminderSync(Guid calendarId, IReadOnlyCollection<string> reminderJobsToCancel)
+    {
+        var jobIds = reminderJobsToCancel?.Count > 0
+            ? reminderJobsToCancel.ToArray()
+            : Array.Empty<string>();
+
+        _taskQueue.Queue(async ct =>
+        {
+            try
+            {
+                using var scope = _serviceProvider.CreateScope();
+                var scheduler = scope.ServiceProvider.GetRequiredService<ITaskReminderScheduler>();
+                var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+
+                if (jobIds.Length > 0)
+                {
+                    await scheduler.CancelJobsAsync(jobIds, ct);
+                }
+
+                var calendar = await db.Calendars
+                    .Include(c => c.Tasks)
+                    .SingleOrDefaultAsync(c => c.Id == calendarId, ct);
+
+                if (calendar is null)
+                {
+                    return;
+                }
+
+                await scheduler.SyncCalendarAsync(calendar, ct);
+                await db.SaveChangesAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to sync reminder jobs for calendar {CalendarId}", calendarId);
+            }
+        });
+    }
 }
