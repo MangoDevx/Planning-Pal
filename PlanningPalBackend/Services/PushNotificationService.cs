@@ -21,23 +21,19 @@ public sealed class PushNotificationService(
     IDateTimeZoneProvider timeZones,
     ILogger<PushNotificationService> logger) : IPushNotificationService
 {
-    private readonly IDbContextFactory<AppDb> _dbFactory = dbFactory;
-    private readonly PushServiceClient _pushClient = pushClient;
     private readonly PushOptions _options = pushOptions.Value;
-    private readonly IDateTimeZoneProvider _timeZones = timeZones;
-    private readonly ILogger<PushNotificationService> _logger = logger;
 
     public async Task SendTaskReminderAsync(DbCalendarModels.CalendarTask task, DateTimeOffset scheduledAt, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_options.PublicKey) || string.IsNullOrWhiteSpace(_options.PrivateKey))
         {
-            _logger.LogInformation("Push notifications disabled; skipping reminder for task {TaskId}", task.Id);
+            logger.LogInformation("Push notifications disabled; skipping reminder for task {TaskId}", task.Id);
             return;
         }
 
         if (task.Calendar is null)
         {
-            _logger.LogWarning("Task {TaskId} missing calendar reference", task.Id);
+            logger.LogWarning("Task {TaskId} missing calendar reference", task.Id);
             return;
         }
 
@@ -47,7 +43,7 @@ public sealed class PushNotificationService(
             return;
         }
 
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var subscriptions = await db.PushSubscriptions
             .Where(s => recipients.Contains(s.UserId))
             .ToListAsync(cancellationToken);
@@ -66,17 +62,17 @@ public sealed class PushNotificationService(
             {
                 var pushSubscription = BuildSubscription(subscription);
                 var message = BuildMessage(payload);
-                await _pushClient.RequestPushMessageDeliveryAsync(pushSubscription, message, cancellationToken);
+                await pushClient.RequestPushMessageDeliveryAsync(pushSubscription, message, cancellationToken);
                 subscription.LastUsedAt = DateTimeOffset.UtcNow;
             }
             catch (PushServiceClientException ex) when (ex.StatusCode == HttpStatusCode.Gone || ex.StatusCode == HttpStatusCode.NotFound)
             {
-                _logger.LogInformation("Removing expired subscription for user {UserId}", subscription.UserId);
+                logger.LogInformation("Removing expired subscription for user {UserId}", subscription.UserId);
                 db.PushSubscriptions.Remove(subscription);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to send reminder notification for task {TaskId}", task.Id);
+                logger.LogWarning(ex, "Failed to send reminder notification for task {TaskId}", task.Id);
             }
         }
 
@@ -152,6 +148,6 @@ public sealed class PushNotificationService(
             ?? calendar.LastUpdatedByTimeZone
             ?? calendar.CreatedByTimeZone
             ?? "UTC";
-        return _timeZones.GetZoneOrNull(zoneId) ?? DateTimeZone.Utc;
+        return timeZones.GetZoneOrNull(zoneId) ?? DateTimeZone.Utc;
     }
 }
