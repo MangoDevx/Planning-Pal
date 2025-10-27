@@ -17,30 +17,21 @@ using PlanningPalBackend.Models;
 using PlanningPalBackend.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.ConfigureKestrel(o =>
-{
-    if (builder.Environment.IsDevelopment())
-    {
-        o.Listen(IPAddress.Loopback, 5055, lo => lo.UseHttps());
-    }
-    else
-    {
-        o.Listen(IPAddress.Loopback, 5055);
-    }
-});
+builder.WebHost.ConfigureKestrel(o => { o.Listen(IPAddress.Loopback, 5055, lo => lo.UseHttps()); });
 
 // Configure my DB and other services
-var cs = "Data Source=data.db";
-builder.Services.AddDbContextFactory<AppDb>(o => o.UseSqlite(cs));
+var connectionString = builder.Configuration["Db:ConnectionString"];
+builder.Services.AddDbContextFactory<AppDb>(o => o.UseSqlite(connectionString));
+
 builder.Services.AddHangfire(configuration =>
 {
     configuration
-        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
         .UseSimpleAssemblyNameTypeSerializer()
         .UseRecommendedSerializerSettings()
-        .UseSQLiteStorage(cs);
+        .UseSQLiteStorage("Filename=hangfire.db;");
 });
 builder.Services.AddHangfireServer();
+
 builder.Services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
 builder.Services.AddHostedService<BackgroundTaskQueueService>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -93,15 +84,13 @@ builder.Services.AddSingleton(provider =>
             Subject = pushOptions.Subject,
         };
     }
+
     return client;
 });
 
 builder.Services
     .AddSignalR()
-    .AddJsonProtocol(o =>
-    {
-        o.PayloadSerializerOptions.PropertyNamingPolicy = null;
-    });
+    .AddJsonProtocol(o => { o.PayloadSerializerOptions.PropertyNamingPolicy = null; });
 
 
 var frontendOrigins = new string[] { "https://planning.keithrm.com", "https://localhost:3000" };
@@ -155,10 +144,7 @@ builder.Services.AddAuthentication(opts =>
 
 builder.Services
     .AddControllers()
-    .AddJsonOptions(o =>
-    {
-        o.JsonSerializerOptions.PropertyNamingPolicy = null;
-    });
+    .AddJsonOptions(o => { o.JsonSerializerOptions.PropertyNamingPolicy = null; });
 
 var app = builder.Build();
 app.MapGet("/api/health", () => "Online");
