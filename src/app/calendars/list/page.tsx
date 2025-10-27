@@ -24,12 +24,16 @@ import {
   declineCalendarInvite,
 } from "@/lib/api/calendars";
 import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
+import { promptNotificationPermissionIfNeeded } from "@/lib/utils/push";
 
 type PriorityDraft = Record<string, boolean>;
 type FeedbackState = { kind: "success" | "error"; message: string } | null;
 
 function MobileTools() {
   const [open, setOpen] = useState(false);
+  const handleBuilderNavigate = () => {
+    void promptNotificationPermissionIfNeeded();
+  };
   return (
     <div className="md:hidden sticky top-10 z-40 mx-auto w-[min(1500px,96%)]">
       <div className="glass glass-border rounded-xl px-3 py-2 flex items-center justify-between">
@@ -53,7 +57,11 @@ function MobileTools() {
           <Link href="/dashboard" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
             <Home className="h-4 w-4" /> Dashboard
           </Link>
-          <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
+          <Link
+            href="/calendars/builder"
+            className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"
+            onClick={handleBuilderNavigate}
+          >
             <PlusCircle className="h-4 w-4" /> New calendar
           </Link>
         </div>
@@ -391,6 +399,7 @@ export default function CalendarsListPage() {
               <Link
                 href="/calendars/builder"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold text-white/85 hover:bg-white/10"
+                onClick={handleBuilderNavigate}
               >
                 <PlusCircle className="h-4 w-4" />
                 Create calendar
@@ -510,6 +519,7 @@ export default function CalendarsListPage() {
                 <Link
                   href="/calendars/builder"
                   className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold text-white/85 hover:bg-white/10"
+                  onClick={handleBuilderNavigate}
                 >
                   <PlusCircle className="h-4 w-4" />
                   Build a calendar
@@ -537,3 +547,6 @@ export default function CalendarsListPage() {
     </main>
   );
 }
+  const handleBuilderNavigate = () => {
+    void promptNotificationPermissionIfNeeded();
+  };

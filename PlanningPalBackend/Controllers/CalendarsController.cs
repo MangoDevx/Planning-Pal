@@ -377,6 +377,7 @@ public sealed class CalendarsController(
         var existingTasks = isNew ? new Dictionary<Guid, DbCalendarModels.CalendarTask>() : calendar.Tasks.ToDictionary(t => t.Id);
         var tasksToDeleteExplicit = new List<DbCalendarModels.CalendarTask>();
         var reminderJobsToCancel = new List<string>();
+        var remindersDirty = false;
 
         foreach (var reqTask in request.Tasks ?? Array.Empty<ClientDtos.CreateCalendarTaskRequest>())
         {
@@ -473,6 +474,7 @@ public sealed class CalendarsController(
                 task.ReminderTimeOfDayMinutes = normalizedReminderMinutes;
                 task.ReminderNextFireAt = null;
                 changed = true;
+                remindersDirty = true;
             }
 
             if (changed)
@@ -513,7 +515,10 @@ public sealed class CalendarsController(
 
         await db.SaveChangesAsync(cancellationToken);
 
-        QueueReminderSync(calendar.Id, reminderJobsToCancel);
+        if (reminderJobsToCancel.Count > 0 || remindersDirty)
+        {
+            QueueReminderSync(calendar.Id, reminderJobsToCancel);
+        }
 
         var persistedCalendar = await db.Calendars
             .AsNoTracking()

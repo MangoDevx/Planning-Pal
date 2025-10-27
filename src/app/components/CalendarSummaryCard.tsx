@@ -6,6 +6,7 @@ import { Calendar as CalendarIcon, Loader2, Pencil, Share2, Star, Trash2, Globe2
 import type { CalendarDto } from "@/lib/api/calendars";
 import { CALENDAR_PERMISSION } from "@/lib/types/calendar";
 import { formatTimeZoneLabel } from "@/lib/utils/timezone";
+import { promptNotificationPermissionIfNeeded } from "@/lib/utils/push";
 
 type CalendarSummaryCardProps = {
   calendar: CalendarDto;
@@ -128,6 +129,9 @@ const CalendarSummaryCard = forwardRef<HTMLDivElement, CalendarSummaryCardProps>
           </span>
           <Link
             href={`/calendars/builder?id=${calendar.Id}`}
+            onClick={() => {
+              void promptNotificationPermissionIfNeeded();
+            }}
             className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/10"
             title={isOwner || accessLabel === "Editor" ? "Edit this calendar" : "View this calendar"}
           >

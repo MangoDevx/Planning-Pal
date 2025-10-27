@@ -24,6 +24,7 @@ import ShareCalendarModal from "@/app/components/ShareCalendarModal";
 import { useCalendarShares } from "@/lib/hooks/useCalendarShares";
 import { getApiBaseUrl } from "@/lib/utils/apiBase";
 import { sendTestTaskReminder } from "@/lib/api/notifications";
+import { promptNotificationPermissionIfNeeded } from "@/lib/utils/push";
 import type {
   CalendarPresenceSnapshotDto,
   CalendarPresenceParticipantDto,
@@ -194,7 +195,15 @@ function MobileTools() {
           <Link href="/" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Home className="h-4 w-4" /> Home</Link>
           <Link href="/dashboard" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><LayoutDashboard className="h-4 w-4" /> Dashboard</Link>
           <Link href="/calendars" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><Calendar className="h-4 w-4" /> Calendars</Link>
-          <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"><PlusCircle className="h-4 w-4" /> New</Link>
+          <Link
+            href="/calendars/builder"
+            className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"
+            onClick={() => {
+              void promptNotificationPermissionIfNeeded();
+            }}
+          >
+            <PlusCircle className="h-4 w-4" /> New
+          </Link>
         </div>
       )}
     </div>
@@ -371,6 +380,7 @@ function CalendarBuilderPageInner() {
   const titleRef = useRef(title);
   const syncedTitleRef = useRef(syncedTitle);
   const editingTitleRef = useRef(editingTitle);
+  
 
   const [presenceParticipants, setPresenceParticipants] = useState<PresenceParticipant[]>([]);
   const hubConnectionRef = useRef<HubConnection | null>(null);
@@ -391,6 +401,7 @@ function CalendarBuilderPageInner() {
   useEffect(() => {
     editingTitleRef.current = editingTitle;
   }, [editingTitle]);
+
 
   useEffect(() => {
     return () => {
@@ -666,11 +677,13 @@ function CalendarBuilderPageInner() {
 
   const handleAddTask = (date: Date) => {
     if (!canEdit) return;
+    void promptNotificationPermissionIfNeeded();
     setModalState({ mode: "create", date });
   };
 
   const handleEditTask = (task: CalendarTask) => {
     if (!canEdit) return;
+    void promptNotificationPermissionIfNeeded();
     setModalState({ mode: "edit", date: task.start, task });
   };
 
@@ -763,6 +776,7 @@ function CalendarBuilderPageInner() {
       return;
     }
     try {
+      await promptNotificationPermissionIfNeeded();
       await sendTestTaskReminder(task.id, calendarId);
       showSaveMessage(`Test notification sent for "${task.title}"`);
       setSaveError(undefined);

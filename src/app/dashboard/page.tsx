@@ -15,6 +15,7 @@ import NotesCard from "@/app/components/NotesCard";
 import { useColors } from "@/lib/hooks/useColors";
 import { buildTonePalette, resolvePaletteColor, FALLBACK_TONE_COLOR } from "@/lib/utils/colorPalette";
 import { getUserTimeZone, formatTimeZoneLabel } from "@/lib/utils/timezone";
+import { promptNotificationPermissionIfNeeded } from "@/lib/utils/push";
 
 /* --- small helper shown only on mobile --- */
 function MobileTools() {
@@ -43,7 +44,13 @@ function MobileTools() {
           <Link href="/calendars/list" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
             <Calendar className="h-4 w-4" /> Calendars
           </Link>
-          <Link href="/calendars/builder" className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5">
+          <Link
+            href="/calendars/builder"
+            className="flex items-center gap-3 px-4 py-3 text-white/90 hover:bg-white/5"
+            onClick={() => {
+              void promptNotificationPermissionIfNeeded();
+            }}
+          >
             <PlusCircle className="h-4 w-4" /> New
           </Link>
         </div>

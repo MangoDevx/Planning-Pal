@@ -13,17 +13,30 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-export async function ensurePushSubscription(registration: ServiceWorkerRegistration) {
-  if (typeof window === "undefined") return;
-  if (!("Notification" in window) || !("PushManager" in window)) return;
+type EnsureOptions = {
+  promptUser?: boolean;
+};
 
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") return;
+export async function ensurePushSubscription(registration: ServiceWorkerRegistration, options: EnsureOptions = {}) {
+  if (typeof window === "undefined") return false;
+  if (!("Notification" in window) || !("PushManager" in window)) return false;
+
+  let permission = Notification.permission;
+  if (permission !== "granted")
+  {
+    if (options.promptUser) {
+      permission = await Notification.requestPermission();
+    } else {
+      return false;
+    }
+  }
+
+  if (permission !== "granted") return false;
 
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
     const publicKey = await fetchPushPublicKey();
-    if (!publicKey) return;
+    if (!publicKey) return false;
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(publicKey),
@@ -31,18 +44,18 @@ export async function ensurePushSubscription(registration: ServiceWorkerRegistra
   }
 
   const endpoint = subscription.endpoint;
-  if (!endpoint) return;
+  if (!endpoint) return false;
 
   const cachedEndpoint = window.localStorage.getItem(ENDPOINT_CACHE_KEY);
   if (cachedEndpoint === endpoint) {
-    return;
+    return true;
   }
 
   const subscriptionJson = subscription.toJSON();
   const p256dh = subscriptionJson.keys?.p256dh;
   const auth = subscriptionJson.keys?.auth;
   if (!p256dh || !auth) {
-    return;
+    return false;
   }
   await savePushSubscription({
     Endpoint: endpoint,
@@ -56,4 +69,34 @@ export async function ensurePushSubscription(registration: ServiceWorkerRegistra
   });
 
   window.localStorage.setItem(ENDPOINT_CACHE_KEY, endpoint);
+  return true;
+}
+
+let notificationPromptInFlight = false;
+
+export async function promptNotificationPermissionIfNeeded() {
+  if (typeof window === "undefined") return false;
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) return false;
+
+  if (Notification.permission === "denied") {
+    return false;
+  }
+
+  const registration = await navigator.serviceWorker.ready;
+
+  if (Notification.permission === "granted") {
+    await ensurePushSubscription(registration);
+    return true;
+  }
+
+  if (notificationPromptInFlight) {
+    return false;
+  }
+
+  notificationPromptInFlight = true;
+  try {
+    return await ensurePushSubscription(registration, { promptUser: true });
+  } finally {
+    notificationPromptInFlight = false;
+  }
 }

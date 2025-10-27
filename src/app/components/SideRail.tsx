@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { Calendar, PlusCircle, LayoutDashboard, ChevronLeft, ChevronRight, Settings, LogOut } from "lucide-react";
 import { logout } from "@/lib/api/auth";
+import { promptNotificationPermissionIfNeeded } from "@/lib/utils/push";
 
 type SideRailProps = {
   flush?: boolean;
@@ -38,7 +39,15 @@ export default function SideRail({ flush = false }: SideRailProps) {
           <Calendar className="h-4 w-4 text-emerald-300" />
           {!collapsed && <span>Calendars</span>}
         </Link>
-        <Link href="/calendars/builder" className={linkBase} aria-label="Create new calendar" title="Create new calendar">
+        <Link
+          href="/calendars/builder"
+          className={linkBase}
+          aria-label="Create new calendar"
+          title="Create new calendar"
+          onClick={() => {
+            void promptNotificationPermissionIfNeeded();
+          }}
+        >
           <PlusCircle className="h-4 w-4 text-violet-300" />
           {!collapsed && <span>New</span>}
         </Link>
