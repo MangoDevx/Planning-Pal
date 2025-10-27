@@ -11,4 +11,6 @@ public sealed class PushOptions
     public string PrivateKey { get; set; } = string.Empty;
 
     public string AppBaseUrl { get; set; } = "https://planning.keithrm.com";
+
+    public int MaxParallelDeliveries { get; set; } = 4;
 }

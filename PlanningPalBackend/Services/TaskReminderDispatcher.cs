@@ -1,3 +1,4 @@
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using PlanningPalBackend.Models;
 
@@ -8,6 +9,7 @@ public interface ITaskReminderDispatcher
     Task DeliverReminder(Guid calendarId, Guid taskId, DateTimeOffset scheduledAt, CancellationToken cancellationToken = default);
 }
 
+[Queue("reminders")]
 public sealed class TaskReminderDispatcher(
     IDbContextFactory<AppDb> dbFactory,
     IPushNotificationService pushNotifications,

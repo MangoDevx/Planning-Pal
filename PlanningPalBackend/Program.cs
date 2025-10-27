@@ -28,9 +28,20 @@ builder.Services.AddHangfire(configuration =>
     configuration
         .UseSimpleAssemblyNameTypeSerializer()
         .UseRecommendedSerializerSettings()
-        .UseSQLiteStorage("Filename=hangfire.db;");
+        .UseSQLiteStorage("Filename=hangfire.db;", new SQLiteStorageOptions
+        {
+            QueuePollInterval = TimeSpan.FromMinutes(1)
+        });
 });
-builder.Services.AddHangfireServer();
+
+builder.Services.AddHangfireServer(options =>
+{
+    options.ServerName = $"planningpal-{Environment.MachineName}-{Environment.ProcessId}";
+    options.WorkerCount = Math.Max(Environment.ProcessorCount * 5, 20);
+    options.SchedulePollingInterval = TimeSpan.FromSeconds(5);
+    options.Queues = new[] { "reminders", "default" };
+    options.ShutdownTimeout = TimeSpan.FromSeconds(15);
+});
 
 builder.Services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
 builder.Services.AddHostedService<BackgroundTaskQueueService>();
